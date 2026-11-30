@@ -1,0 +1,11 @@
+{
+  "best_feature_set": "AAC+PHYS",
+  "friedman_chi2": 13.560000000000002,
+  "friedman_p": 0.0035695719978437583,
+  "best_model": "SVM",
+  "wilcoxon_p_vs_best": {
+    "LogisticRegression": 0.013671875,
+    "NaiveBayes": 0.009765625,
+    "RandomForest": 0.845703125
+  }
+}

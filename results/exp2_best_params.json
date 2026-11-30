@@ -1,0 +1,17 @@
+{
+  "SVM": {
+    "clf__C": 100,
+    "clf__gamma": 0.001
+  },
+  "RandomForest": {
+    "clf__max_features": 0.1,
+    "clf__min_samples_leaf": 1,
+    "clf__n_estimators": 500
+  },
+  "NaiveBayes": {
+    "clf__var_smoothing": 1e-09
+  },
+  "LogisticRegression": {
+    "clf__C": 10
+  }
+}

@@ -1,0 +1,57 @@
+
+=== Eksperimen 1: 10-fold stratified CV pada PDB1075 ===
+[PDB1075.fasta] awal=1075, sekuens_DNA=7, pendek(<30)=0, duplikat=3, akhir=1065, DBP=515, non-DBP=550
+  fitur pdb1075: (1065, 455) (0 dtk)
+  AAC                SVM                Acc=0.749 MCC=0.499 AUC=0.823
+  AAC                RandomForest       Acc=0.747 MCC=0.497 AUC=0.817
+  AAC                NaiveBayes         Acc=0.716 MCC=0.436 AUC=0.796
+  AAC                LogisticRegression Acc=0.739 MCC=0.478 AUC=0.800
+  DPC                SVM                Acc=0.714 MCC=0.431 AUC=0.783
+  DPC                RandomForest       Acc=0.699 MCC=0.397 AUC=0.777
+  DPC                NaiveBayes         Acc=0.699 MCC=0.400 AUC=0.744
+  DPC                LogisticRegression Acc=0.613 MCC=0.225 AUC=0.665
+  PHYS               SVM                Acc=0.739 MCC=0.479 AUC=0.801
+  PHYS               RandomForest       Acc=0.724 MCC=0.449 AUC=0.791
+  PHYS               NaiveBayes         Acc=0.697 MCC=0.396 AUC=0.762
+  PHYS               LogisticRegression Acc=0.722 MCC=0.445 AUC=0.794
+  CTD                SVM                Acc=0.744 MCC=0.488 AUC=0.808
+  CTD                RandomForest       Acc=0.732 MCC=0.466 AUC=0.797
+  CTD                NaiveBayes         Acc=0.691 MCC=0.384 AUC=0.755
+  CTD                LogisticRegression Acc=0.725 MCC=0.449 AUC=0.786
+  AAC+PHYS           SVM                Acc=0.757 MCC=0.515 AUC=0.833
+  AAC+PHYS           RandomForest       Acc=0.755 MCC=0.511 AUC=0.823
+  AAC+PHYS           NaiveBayes         Acc=0.720 MCC=0.443 AUC=0.792
+  AAC+PHYS           LogisticRegression Acc=0.734 MCC=0.468 AUC=0.815
+  AAC+PHYS+CTD       SVM                Acc=0.756 MCC=0.513 AUC=0.835
+  AAC+PHYS+CTD       RandomForest       Acc=0.756 MCC=0.513 AUC=0.818
+  AAC+PHYS+CTD       NaiveBayes         Acc=0.718 MCC=0.438 AUC=0.794
+  AAC+PHYS+CTD       LogisticRegression Acc=0.733 MCC=0.466 AUC=0.816
+  AAC+DPC            SVM                Acc=0.718 MCC=0.440 AUC=0.788
+  AAC+DPC            RandomForest       Acc=0.718 MCC=0.437 AUC=0.795
+  AAC+DPC            NaiveBayes         Acc=0.700 MCC=0.404 AUC=0.751
+  AAC+DPC            LogisticRegression Acc=0.612 MCC=0.223 AUC=0.667
+  AAC+DPC+PHYS+CTD   SVM                Acc=0.732 MCC=0.468 AUC=0.801
+  AAC+DPC+PHYS+CTD   RandomForest       Acc=0.749 MCC=0.500 AUC=0.813
+  AAC+DPC+PHYS+CTD   NaiveBayes         Acc=0.706 MCC=0.416 AUC=0.765
+  AAC+DPC+PHYS+CTD   LogisticRegression Acc=0.617 MCC=0.233 AUC=0.679
+  Uji statistik: {'best_feature_set': 'AAC+PHYS', 'friedman_chi2': np.float64(13.560000000000002), 'friedman_p': np.float64(0.0035695719978437583), 'best_model': 'SVM', 'wilcoxon_p_vs_best': {'LogisticRegression': np.float64(0.013671875), 'NaiveBayes': np.float64(0.009765625), 'RandomForest': np.float64(0.845703125)}}
+
+=== Eksperimen 2: GridSearch di PDB1075 -> uji independen PDB186 (AAC+PHYS) ===
+[PDB1075.fasta] awal=1075, sekuens_DNA=7, pendek(<30)=0, duplikat=3, akhir=1065, DBP=515, non-DBP=550
+[PDB186.fasta] awal=186, sekuens_DNA=0, pendek(<30)=0, duplikat=0, akhir=186, DBP=93, non-DBP=93
+  fitur pdb186: (186, 455) (0 dtk)
+  PDB186: 78 sekuens identik dgn PDB1075; 90 tersisa pada identitas <40% (DBP=5)
+  SVM                best={'clf__C': 100, 'clf__gamma': 0.001}  PDB186 Acc=0.710 MCC=0.423
+  RandomForest       best={'clf__max_features': 0.1, 'clf__min_samples_leaf': 1, 'clf__n_estimators': 500}  PDB186 Acc=0.785 MCC=0.607
+  NaiveBayes         best={'clf__var_smoothing': 1e-09}  PDB186 Acc=0.629 MCC=0.260
+  LogisticRegression best={'clf__C': 10}  PDB186 Acc=0.683 MCC=0.366
+
+=== Eksperimen 3: Benchmark 2024 (train/test bebas redundansi) ===
+[Train.fasta] awal=53285, sekuens_DNA=0, pendek(<30)=0, duplikat=0, akhir=53285, DBP=17857, non-DBP=35428
+[Test.fasta] awal=13452, sekuens_DNA=0, pendek(<30)=0, duplikat=0, akhir=13452, DBP=4475, non-DBP=8977
+  fitur bench2024_train: (53285, 455) (14 dtk)
+  fitur bench2024_test: (13452, 455) (3 dtk)
+  SVM                Acc=0.748 MCC=0.398 AUC=0.774
+  RandomForest       Acc=0.741 MCC=0.374 AUC=0.775
+  NaiveBayes         Acc=0.621 MCC=0.306 AUC=0.708
+  LogisticRegression Acc=0.736 MCC=0.369 AUC=0.764

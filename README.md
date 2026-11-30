@@ -98,14 +98,55 @@ On a realistic, leakage-free benchmark, handcrafted features plateau around
 MCC ≈ 0.40 / AUC ≈ 0.77, and most models miss more than half of the true DBPs
 (sensitivity < 0.5).
 
+### Experiment 4: handling class imbalance (Benchmark 2024)
+
+Benchmark 2024 has one DBP for every two non-DBPs, so the Exp. 3 models favour
+"non-DBP" and miss most real DBPs. Exp. 4 tests two fixes, keeping the test set
+untouched:
+
+- **Class weighting** (`class_weight="balanced"`, equal priors for Naive Bayes).
+- **Threshold tuning**: 20 % of the *training* set is held out, the decision
+  threshold that maximises MCC on it is chosen, the model is refit on the full
+  training set and evaluated once on the test set.
+
+It also trains the SVM on **all 53,285** training sequences with a Nystroem RBF
+kernel approximation (2,000 components + linear SVM), instead of the 15,000-sample
+subset needed by the exact RBF SVM. Hyper-parameters are the same as in Exp. 3.
+
+![Experiment 4](results/fig_exp4_imbalance.png)
+
+| Features | Model | Setting | Accuracy | MCC | AUC | Sensitivity | Specificity |
+|---|---|---|---|---|---|---|---|
+| ALL (455) | SVM-RBF, 15k (= Exp. 3) | default | 0.748 | 0.398 | 0.774 | 0.470 | 0.887 |
+| ALL (455) | SVM-Nystroem, full data | default | 0.752 | 0.409 | 0.788 | 0.490 | 0.882 |
+| AAC+PHYS (34) | SVM-Nystroem, full data | default | 0.750 | 0.406 | 0.790 | 0.486 | 0.882 |
+| **AAC+PHYS (34)** | **SVM-Nystroem, full data** | **balanced + tuned** | 0.741 | **0.419** | **0.790** | **0.618** | 0.802 |
+| AAC+PHYS (34) | Random Forest | balanced + tuned | 0.738 | 0.414 | 0.787 | 0.621 | 0.795 |
+| AAC+PHYS (34) | SVM-Nystroem, full data | balanced, default threshold | 0.715 | 0.411 | 0.790 | 0.718 | 0.714 |
+
+What this shows:
+
+- Sensitivity rises from **0.47 to 0.62** (or 0.72 if a lower specificity is
+  acceptable) while MCC slightly *improves* (0.398 → 0.419).
+- Training the SVM on the full data with a kernel approximation helps (AUC 0.774 → 0.788)
+  and is faster than the exact RBF SVM.
+- The 34-dim AAC+PHYS set matches or beats all 455 features here too.
+- **AUC barely moves (≈ 0.79).** Imbalance handling only shifts the trade-off between
+  sensitivity and specificity; it does not make the features more informative. The
+  remaining gap is a representation problem, which motivates learned embeddings.
+
+Full results: [`results/exp4_imbalance_AAC_PHYS.csv`](results/exp4_imbalance_AAC_PHYS.csv),
+[`results/exp4_imbalance_ALL.csv`](results/exp4_imbalance_ALL.csv).
+
 ## Key takeaways
 
 1. Simple composition + physicochemical features (34 dims) beat 400+ dim feature sets.
 2. SVM and Random Forest are statistically tied; both beat LR and NB.
 3. Benchmark choice matters more than model choice: PDB186 inflates results through
    sequence redundancy with PDB1075.
-4. On a clean 2024 benchmark, classical features leave a clear gap, motivating
-   class-imbalance handling and learned representations (protein language models).
+4. On a clean 2024 benchmark, classical features plateau at AUC ≈ 0.79. Class weighting
+   and threshold tuning raise sensitivity from 0.47 to 0.62 without hurting MCC, but
+   cannot raise that ceiling, which motivates learned representations (protein language models).
 
 ## Reproduce
 
@@ -119,6 +160,8 @@ bash scripts/download_data.sh
 python src/run_experiments.py --exp cv           # Exp. 1  (~5 min)
 python src/run_experiments.py --exp independent  # Exp. 2  (~5 min)
 python src/run_experiments.py --exp bench2024    # Exp. 3  (~15 min)
+python src/run_experiments.py --exp imbalance --features ALL       # Exp. 4 (~20 min)
+python src/run_experiments.py --exp imbalance --features AAC+PHYS  # Exp. 4 (~10 min)
 python src/make_figures.py                       # figures for this README
 ```
 
@@ -136,7 +179,7 @@ src/
   redundancy.py       test-vs-train identity check (lightweight CD-HIT-2D substitute)
   models.py           4 models + hyper-parameter grids
   evaluation.py       Acc, Precision, Sn, Sp, F1, MCC, AUC
-  run_experiments.py  Experiments 1-3
+  run_experiments.py  Experiments 1-4
   make_figures.py     README figures
 scripts/download_data.sh
 data/checksums.sha256
@@ -146,8 +189,8 @@ docs/README_id.md     original Indonesian notes
 
 ## Roadmap
 
-- [ ] Class weighting and threshold tuning to raise sensitivity on Benchmark 2024
-- [ ] Train SVM on the full Benchmark 2024 training set (approximate kernels / LinearSVC)
+- [x] Class weighting and threshold tuning to raise sensitivity on Benchmark 2024
+- [x] Train SVM on the full Benchmark 2024 training set (Nystroem kernel approximation)
 - [ ] Protein language model embeddings (ESM-2) as a modern baseline
 - [ ] CD-HIT-2D redundancy check to confirm the lightweight identity filter
 

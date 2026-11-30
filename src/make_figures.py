@@ -58,7 +58,37 @@ def fig_exp3():
     fig.savefig(RES / "fig_exp3_benchmark.png", dpi=150)
 
 
+def fig_exp4():
+    path = RES / "exp4_imbalance_AAC_PHYS.csv"
+    if not path.exists():
+        return
+    d = pd.read_csv(path)
+    fam = {"SVM-Nystroem (full)": "SVM (Nystroem, full)", "RandomForest": "Random Forest",
+           "LogisticRegression": "Logistic Reg.", "NaiveBayes": "Naive Bayes"}
+    base = d[(d.threshold == "default") & d.model.isin(fam)].set_index("model").loc[list(fam)]
+    best = d[(d.threshold == "tuned") & d.model.isin([m + " +balanced" for m in fam])]
+    best = best.assign(model=best.model.str.replace(" +balanced", "", regex=False)).set_index("model").loc[list(fam)]
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True)
+    x = np.arange(len(fam))
+    for ax, metric in zip(axes, ["Recall(Sn)", "MCC"]):
+        ax.bar(x - 0.2, base[metric], 0.38, color="#257de0", edgecolor="white", label="default (Exp. 3 setting)")
+        ax.bar(x + 0.2, best[metric], 0.38, color="#f47230", edgecolor="white", label="class weight + tuned threshold")
+        for xi, (b, t) in enumerate(zip(base[metric], best[metric])):
+            ax.text(xi + 0.2, t + 0.015, f"{t:.2f}", ha="center", fontsize=7, color="#191919")
+        ax.set_xticks(x, [v.replace(" (", "\n(") for v in fam.values()], fontsize=8)
+        ax.set_title("Sensitivity" if metric == "Recall(Sn)" else "MCC", loc="left", color="#191919")
+        ax.grid(axis="y", color="#e5e5e5", lw=0.6)
+        ax.set_axisbelow(True)
+        ax.set_ylim(0, 0.9)
+    axes[0].legend(frameon=False, fontsize=8, loc="upper left")
+    fig.suptitle("Experiment 4: handling class imbalance on Benchmark 2024 (AAC+PHYS)",
+                 x=0.01, ha="left", color="#191919", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(RES / "fig_exp4_imbalance.png", dpi=150)
+
+
 if __name__ == "__main__":
     fig_exp1()
     fig_exp3()
+    fig_exp4()
     print("saved figures to", RES)

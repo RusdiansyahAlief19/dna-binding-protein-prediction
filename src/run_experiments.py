@@ -5,6 +5,7 @@ Pemakaian (dari folder proyek):
     python src/run_experiments.py --exp cv           # Eksp. 1: 10-fold CV di PDB1075
     python src/run_experiments.py --exp independent  # Eksp. 2: latih PDB1075 -> uji PDB186
     python src/run_experiments.py --exp bench2024    # Eksp. 3: dataset benchmark 2024
+    python src/run_experiments.py --exp imbalance    # Eksp. 4: class weight + threshold tuning
 
 Hasil (CSV + gambar) disimpan di folder results/.
 """
@@ -185,9 +186,101 @@ def exp_bench2024(svm_max_train: int = 15000):
     pd.DataFrame(rows).to_csv(RES / "exp3_benchmark2024.csv", index=False)
 
 
+# ------------------------------------------------------------------ Eksp. 4
+def _imbalance_models(n_features: int):
+    """Model untuk Eksp. 4 (hyperparameter sama dengan Eksp. 3). SVM penuh memakai aproksimasi kernel RBF (Nystroem) agar
+    bisa dilatih dengan seluruh 53 ribu sekuens; SVM RBF eksak tetap disertakan (15k)."""
+    from sklearn.kernel_approximation import Nystroem
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.naive_bayes import GaussianNB
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import SVC, LinearSVC
+
+    def pipe(clf, nys=False):
+        steps = [("scaler", StandardScaler())]
+        if nys:
+            steps.append(("nys", Nystroem(kernel="rbf", gamma=1.0 / n_features, n_components=2000,
+                                          random_state=SEED)))
+        return Pipeline(steps + [("clf", clf)])
+
+    out = {}
+    for cw in (None, "balanced"):
+        tag = "" if cw is None else " +balanced"
+        out["SVM-RBF (15k)" + tag] = (pipe(SVC(kernel="rbf", C=1.0, gamma="scale", class_weight=cw,
+                                                random_state=SEED)), 15000)
+        out["SVM-Nystroem (full)" + tag] = (pipe(LinearSVC(C=1.0, class_weight=cw, dual=False,
+                                                           max_iter=5000, random_state=SEED),
+                                                 nys=True), None)
+        out["RandomForest" + tag] = (pipe(RandomForestClassifier(
+            n_estimators=500, n_jobs=-1, random_state=SEED,
+            class_weight=None if cw is None else "balanced_subsample")), None)
+        out["LogisticRegression" + tag] = (pipe(LogisticRegression(
+            C=1.0, max_iter=5000, class_weight=cw, random_state=SEED)), None)
+    out["NaiveBayes"] = (pipe(GaussianNB()), None)
+    out["NaiveBayes +balanced"] = (pipe(GaussianNB(priors=[0.5, 0.5])), None)
+    return out
+
+
+def _best_threshold(y, score):
+    """Threshold yang memaksimalkan MCC (dicari di data validasi, bukan data uji)."""
+    from sklearn.metrics import matthews_corrcoef
+    cands = np.unique(np.quantile(score, np.linspace(0.01, 0.99, 197)))
+    mccs = [matthews_corrcoef(y, (score >= t).astype(int)) for t in cands]
+    return float(cands[int(np.argmax(mccs))])
+
+
+def exp_imbalance(feature_set: str = "ALL"):
+    """Eksp. 4: atasi ketidakseimbangan kelas (1 DBP : 2 non-DBP) di Benchmark 2024.
+
+    Untuk tiap model: (a) threshold default, (b) threshold dipilih pada 20% data latih
+    yang disisihkan (validasi) untuk memaksimalkan MCC. Model akhir dilatih ulang pada
+    seluruh data latih lalu dievaluasi sekali pada data uji.
+    """
+    print(f"\n=== Eksperimen 4: class weight + threshold tuning, Benchmark 2024 ({feature_set}) ===")
+    tr_df = load_dataset(RAW / "benchmark2024/Train.fasta")
+    te_df = load_dataset(RAW / "benchmark2024/Test.fasta")
+    Xtr_all = cached_features("bench2024_train", tr_df)
+    Xte_all = cached_features("bench2024_test", te_df)
+    if feature_set != "ALL":
+        Xtr_all, Xte_all = select(Xtr_all, FEATURE_SETS[feature_set]), select(Xte_all, FEATURE_SETS[feature_set])
+    Xtr, Xte = Xtr_all.values, Xte_all.values
+    ytr, yte = tr_df["label"].values, te_df["label"].values
+    idx_fit, idx_val = train_test_split(np.arange(len(ytr)), test_size=0.2, stratify=ytr,
+                                        random_state=SEED)
+    rows = []
+    for m_name, (model, max_n) in _imbalance_models(Xtr.shape[1]).items():
+        def sub(idx):
+            if max_n and len(idx) > max_n:
+                idx, _ = train_test_split(idx, train_size=max_n, stratify=ytr[idx], random_state=SEED)
+            return idx
+        t = time.time()
+        # 1) pilih threshold di data validasi
+        f_idx = sub(idx_fit)
+        clf = clone(model).fit(Xtr[f_idx], ytr[f_idx])
+        thr = _best_threshold(ytr[idx_val], positive_score(clf, Xtr[idx_val]))
+        # 2) latih ulang di seluruh data latih, uji sekali di data uji
+        a_idx = sub(np.arange(len(ytr)))
+        clf = clone(model).fit(Xtr[a_idx], ytr[a_idx])
+        score = positive_score(clf, Xte)
+        secs = round(time.time() - t, 1)
+        for mode, pred in [("default", clf.predict(Xte)), ("tuned", (score >= thr).astype(int))]:
+            met = compute_metrics(yte, pred, score)
+            rows.append({"features": feature_set, "model": m_name, "threshold": mode,
+                         "threshold_value": thr if mode == "tuned" else None,
+                         "n_train": len(a_idx), "fit_seconds": secs, **met})
+        print(f"  {m_name:30s} default MCC={rows[-2]['MCC']:.3f} Sn={rows[-2]['Recall(Sn)']:.3f} | "
+              f"tuned MCC={rows[-1]['MCC']:.3f} Sn={rows[-1]['Recall(Sn)']:.3f} ({secs}s)")
+    out = RES / f"exp4_imbalance_{feature_set.replace('+', '_')}.csv"
+    pd.DataFrame(rows).to_csv(out, index=False)
+    return rows
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--exp", default="all", choices=["all", "cv", "independent", "bench2024"])
+    ap.add_argument("--exp", default="all", choices=["all", "cv", "independent", "bench2024", "imbalance"])
+    ap.add_argument("--features", default="ALL", help="feature set for --exp imbalance (ALL or a key of FEATURE_SETS)")
     a = ap.parse_args()
     if a.exp in ("all", "cv"):
         exp_cv()
@@ -195,3 +288,5 @@ if __name__ == "__main__":
         exp_independent()
     if a.exp in ("all", "bench2024"):
         exp_bench2024()
+    if a.exp in ("all", "imbalance"):
+        exp_imbalance(a.features)

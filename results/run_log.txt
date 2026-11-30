@@ -55,3 +55,31 @@
   RandomForest       Acc=0.741 MCC=0.374 AUC=0.775
   NaiveBayes         Acc=0.621 MCC=0.306 AUC=0.708
   LogisticRegression Acc=0.736 MCC=0.369 AUC=0.764
+
+=== Eksperimen 4: class weight + threshold tuning, Benchmark 2024 (ALL) ===
+[Train.fasta] awal=53285, sekuens_DNA=0, pendek(<30)=0, duplikat=0, akhir=53285, DBP=17857, non-DBP=35428
+[Test.fasta] awal=13452, sekuens_DNA=0, pendek(<30)=0, duplikat=0, akhir=13452, DBP=4475, non-DBP=8977
+  SVM-RBF (15k)                  default MCC=0.398 Sn=0.470 | tuned MCC=0.409 Sn=0.552 (147.1s)
+  SVM-Nystroem (full)            default MCC=0.409 Sn=0.490 | tuned MCC=0.415 Sn=0.552 (163.3s)
+  RandomForest                   default MCC=0.374 Sn=0.421 | tuned MCC=0.392 Sn=0.619 (145.7s)
+  LogisticRegression             default MCC=0.368 Sn=0.463 | tuned MCC=0.384 Sn=0.608 (11.3s)
+  SVM-RBF (15k) +balanced        default MCC=0.401 Sn=0.689 | tuned MCC=0.408 Sn=0.602 (181.4s)
+  SVM-Nystroem (full) +balanced  default MCC=0.410 Sn=0.696 | tuned MCC=0.415 Sn=0.613 (150.7s)
+  RandomForest +balanced         default MCC=0.367 Sn=0.396 | tuned MCC=0.388 Sn=0.700 (115.7s)
+  LogisticRegression +balanced   default MCC=0.371 Sn=0.712 | tuned MCC=0.379 Sn=0.595 (10.6s)
+  NaiveBayes                     default MCC=0.306 Sn=0.779 | tuned MCC=0.322 Sn=0.639 (1.9s)
+  NaiveBayes +balanced           default MCC=0.304 Sn=0.781 | tuned MCC=0.322 Sn=0.640 (1.9s)
+
+=== Eksperimen 4: class weight + threshold tuning, Benchmark 2024 (AAC+PHYS) ===
+[Train.fasta] awal=53285, sekuens_DNA=0, pendek(<30)=0, duplikat=0, akhir=53285, DBP=17857, non-DBP=35428
+[Test.fasta] awal=13452, sekuens_DNA=0, pendek(<30)=0, duplikat=0, akhir=13452, DBP=4475, non-DBP=8977
+  SVM-RBF (15k)                  default MCC=0.380 Sn=0.428 | tuned MCC=0.405 Sn=0.567 (22.0s)
+  SVM-Nystroem (full)            default MCC=0.406 Sn=0.486 | tuned MCC=0.419 Sn=0.590 (206.7s)
+  RandomForest                   default MCC=0.398 Sn=0.463 | tuned MCC=0.408 Sn=0.608 (67.6s)
+  LogisticRegression             default MCC=0.337 Sn=0.417 | tuned MCC=0.363 Sn=0.579 (1.8s)
+  SVM-RBF (15k) +balanced        default MCC=0.401 Sn=0.719 | tuned MCC=0.402 Sn=0.623 (26.5s)
+  SVM-Nystroem (full) +balanced  default MCC=0.411 Sn=0.718 | tuned MCC=0.419 Sn=0.618 (252.7s)
+  RandomForest +balanced         default MCC=0.391 Sn=0.443 | tuned MCC=0.414 Sn=0.621 (59.0s)
+  LogisticRegression +balanced   default MCC=0.361 Sn=0.701 | tuned MCC=0.359 Sn=0.564 (2.2s)
+  NaiveBayes                     default MCC=0.351 Sn=0.688 | tuned MCC=0.356 Sn=0.639 (0.7s)
+  NaiveBayes +balanced           default MCC=0.348 Sn=0.740 | tuned MCC=0.356 Sn=0.639 (0.7s)

@@ -15,7 +15,7 @@ src/features.py      AAC, DPC, TPC, PHYS (Biopython), CTD
 src/redundancy.py    identitas uji vs latih (pengganti CD-HIT-2D)
 src/models.py        4 model + grid hyperparameter
 src/evaluation.py    Acc, Prec, Sn, Sp, F1, MCC, AUC
-src/run_experiments.py  Eksperimen 1-3
+src/run_experiments.py  Eksperimen 1-4
 results/             CSV hasil, ROC, uji statistik
 ```
 

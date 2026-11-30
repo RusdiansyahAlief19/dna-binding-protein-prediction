@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "DNA-Binding Protein Prediction from Sequence"
+type: software
+authors:
+  - family-names: "Alief"
+    given-names: "Rusdiansyah"
+repository-code: "https://github.com/RusdiansyahAlief19/dna-binding-protein-prediction"
+license: MIT
+keywords:
+  - bioinformatics
+  - DNA-binding proteins
+  - machine learning
+  - protein sequence features

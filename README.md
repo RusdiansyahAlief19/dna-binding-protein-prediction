@@ -179,8 +179,10 @@ src/
   redundancy.py       test-vs-train identity check (lightweight CD-HIT-2D substitute)
   models.py           4 models + hyper-parameter grids
   evaluation.py       Acc, Precision, Sn, Sp, F1, MCC, AUC
-  run_experiments.py  Experiments 1-4
+  run_experiments.py  Experiments 1-5
+  esm_embeddings.py   ESM-2 protein language model embeddings (GPU recommended)
   make_figures.py     README figures
+notebooks/esm2_embeddings_colab.ipynb   one-click ESM-2 extraction on Google Colab
 scripts/download_data.sh
 data/checksums.sha256
 results/              CSVs, figures, statistical tests, run log

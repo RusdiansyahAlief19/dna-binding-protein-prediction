@@ -6,6 +6,7 @@ Pemakaian (dari folder proyek):
     python src/run_experiments.py --exp independent  # Eksp. 2: latih PDB1075 -> uji PDB186
     python src/run_experiments.py --exp bench2024    # Eksp. 3: dataset benchmark 2024
     python src/run_experiments.py --exp imbalance    # Eksp. 4: class weight + threshold tuning
+    python src/run_experiments.py --exp esm          # Eksp. 5: ESM-2 embedding (butuh src/esm_embeddings.py)
 
 Hasil (CSV + gambar) disimpan di folder results/.
 """
@@ -277,9 +278,123 @@ def exp_imbalance(feature_set: str = "ALL"):
     return rows
 
 
+# ------------------------------------------------------------------ Eksp. 5
+def load_esm(name: str, df: pd.DataFrame, tag: str) -> pd.DataFrame:
+    """Embedding ESM-2 dari src/esm_embeddings.py, dicek urutannya sama dengan df."""
+    path = PROC / f"esm2_{tag}_{name}.npz"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} belum ada: jalankan src/esm_embeddings.py dulu "
+                                "(lihat notebooks/esm2_embeddings_colab.ipynb)")
+    z = np.load(path)
+    assert len(z["id"]) == len(df) and (z["id"] == df["id"].astype(str).values).all(), \
+        f"urutan {path.name} tidak cocok dengan dataset"
+    X = z["X"].astype(np.float32)
+    return pd.DataFrame(X, columns=[f"ESM_{i}" for i in range(X.shape[1])])
+
+
+def _esm_feature_sets(hand: pd.DataFrame, esm: pd.DataFrame) -> dict:
+    ap = select(hand, FEATURE_SETS["AAC+PHYS"]).reset_index(drop=True)
+    return {"AAC+PHYS": ap, "ESM-2": esm, "ESM-2+AAC+PHYS": pd.concat([esm, ap], axis=1)}
+
+
+def _esm_models(n_features: int, balanced: bool):
+    from sklearn.kernel_approximation import Nystroem
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import SVC, LinearSVC
+    cw = "balanced" if balanced else None
+    sc = ("scaler", StandardScaler())
+    return {
+        "SVM": Pipeline([sc, ("clf", SVC(kernel="rbf", C=1.0, gamma="scale", class_weight=cw,
+                                          random_state=SEED))]),
+        "SVM-Nystroem": Pipeline([sc, ("nys", Nystroem(kernel="rbf", gamma=1.0 / n_features,
+                                                      n_components=2000, random_state=SEED)),
+                                  ("clf", LinearSVC(C=1.0, class_weight=cw, dual=False,
+                                                    max_iter=5000, random_state=SEED))]),
+        "RandomForest": Pipeline([sc, ("clf", RandomForestClassifier(
+            n_estimators=500, n_jobs=-1, random_state=SEED,
+            class_weight="balanced_subsample" if balanced else None))]),
+        "LogisticRegression": Pipeline([sc, ("clf", LogisticRegression(
+            C=1.0, max_iter=5000, class_weight=cw, random_state=SEED))]),
+    }
+
+
+def exp_esm(tag: str = "t12_35M"):
+    """Eksp. 5: embedding ESM-2 vs fitur buatan tangan (AAC+PHYS) vs gabungan.
+
+    5a  10-fold CV di PDB1075 (protokol Eksp. 1)
+    5b  latih PDB1075 -> uji PDB186, termasuk subset non-redundan <40% (protokol Eksp. 2)
+    5c  Benchmark 2024 dengan class weight + threshold tuning (protokol Eksp. 4)
+    """
+    print(f"\n=== Eksperimen 5: ESM-2 ({tag}) vs fitur buatan tangan ===")
+    tr_df, te_df = load_dataset(RAW / "PDB1075.fasta"), load_dataset(RAW / "PDB186.fasta")
+    fs_tr = _esm_feature_sets(cached_features("pdb1075", tr_df), load_esm("pdb1075", tr_df, tag))
+    fs_te = _esm_feature_sets(cached_features("pdb186", te_df), load_esm("pdb186", te_df, tag))
+    ytr, yte = tr_df["label"].values, te_df["label"].values
+    skf = StratifiedKFold(n_splits=10, shuffle=True, random_state=SEED)
+    small = ("SVM", "RandomForest", "LogisticRegression")
+
+    rows = []
+    for fs_name, Xdf in fs_tr.items():                                   # 5a
+        X = Xdf.values
+        for m_name in small:
+            model = _esm_models(X.shape[1], balanced=False)[m_name]
+            per = [compute_metrics(ytr[va], (c := clone(model).fit(X[tr], ytr[tr])).predict(X[va]),
+                                   positive_score(c, X[va])) for tr, va in skf.split(X, ytr)]
+            pf = pd.DataFrame(per)
+            row = {"protocol": "5a CV PDB1075", "features": fs_name, "n_features": X.shape[1],
+                   "model": m_name, **{m: pf[m].mean() for m in MAIN_METRICS},
+                   **{m + "_std": pf[m].std() for m in MAIN_METRICS}}
+            rows.append(row)
+            print(f"  5a {fs_name:16s} {m_name:18s} MCC={row['MCC']:.3f} AUC={row['AUC-ROC']:.3f}")
+
+    ident = max_identity_to_train(te_df["sequence"].tolist(), tr_df["sequence"].tolist())
+    nr = ident < 0.4
+    for fs_name in fs_tr:                                                 # 5b
+        Xa, Xb = fs_tr[fs_name].values, fs_te[fs_name].values
+        for m_name in small:
+            clf = clone(_esm_models(Xa.shape[1], balanced=False)[m_name]).fit(Xa, ytr)
+            prob, pred = positive_score(clf, Xb), clf.predict(Xb)
+            for subset, mask in [("5b PDB186", np.ones_like(yte, bool)),
+                                 ("5b PDB186 non-redundant <40%", nr)]:
+                met = compute_metrics(yte[mask], pred[mask], prob[mask])
+                rows.append({"protocol": subset, "features": fs_name, "n_features": Xa.shape[1],
+                             "model": m_name, **{m: met[m] for m in MAIN_METRICS}})
+            print(f"  5b {fs_name:16s} {m_name:18s} MCC={rows[-2]['MCC']:.3f} "
+                  f"(non-redundant MCC={rows[-1]['MCC']:.3f})")
+
+    btr, bte = load_dataset(RAW / "benchmark2024/Train.fasta"), load_dataset(RAW / "benchmark2024/Test.fasta")
+    bs_tr = _esm_feature_sets(cached_features("bench2024_train", btr), load_esm("bench2024_train", btr, tag))
+    bs_te = _esm_feature_sets(cached_features("bench2024_test", bte), load_esm("bench2024_test", bte, tag))
+    y2, y2te = btr["label"].values, bte["label"].values
+    idx_fit, idx_val = train_test_split(np.arange(len(y2)), test_size=0.2, stratify=y2,
+                                        random_state=SEED)
+    for fs_name in bs_tr:                                                 # 5c
+        Xa, Xb = bs_tr[fs_name].values, bs_te[fs_name].values
+        for m_name in ("SVM-Nystroem", "RandomForest", "LogisticRegression"):
+            model = _esm_models(Xa.shape[1], balanced=True)[m_name]
+            t = time.time()
+            clf = clone(model).fit(Xa[idx_fit], y2[idx_fit])
+            thr = _best_threshold(y2[idx_val], positive_score(clf, Xa[idx_val]))
+            clf = clone(model).fit(Xa, y2)
+            score = positive_score(clf, Xb)
+            met = compute_metrics(y2te, (score >= thr).astype(int), score)
+            rows.append({"protocol": "5c Benchmark 2024 (balanced + tuned)", "features": fs_name,
+                         "n_features": Xa.shape[1], "model": m_name,
+                         "fit_seconds": round(time.time() - t, 1),
+                         **{m: met[m] for m in MAIN_METRICS}})
+            print(f"  5c {fs_name:16s} {m_name:18s} MCC={met['MCC']:.3f} AUC={met['AUC-ROC']:.3f} "
+                  f"Sn={met['Recall(Sn)']:.3f}")
+    pd.DataFrame(rows).to_csv(RES / f"exp5_esm2_{tag}.csv", index=False)
+    return rows
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--exp", default="all", choices=["all", "cv", "independent", "bench2024", "imbalance"])
+    ap.add_argument("--exp", default="all", choices=["all", "cv", "independent", "bench2024", "imbalance", "esm"])
+    ap.add_argument("--esm-tag", default="t12_35M", help="ESM-2 model tag for --exp esm")
     ap.add_argument("--features", default="ALL", help="feature set for --exp imbalance (ALL or a key of FEATURE_SETS)")
     a = ap.parse_args()
     if a.exp in ("all", "cv"):
@@ -290,3 +405,5 @@ if __name__ == "__main__":
         exp_bench2024()
     if a.exp in ("all", "imbalance"):
         exp_imbalance(a.features)
+    if a.exp == "esm":            # butuh embedding ESM-2 (src/esm_embeddings.py)
+        exp_esm(a.esm_tag)

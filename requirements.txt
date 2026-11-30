@@ -4,5 +4,3 @@ scikit-learn>=1.3
 biopython>=1.81
 scipy>=1.10
 matplotlib>=3.7
-transformers>=4.40  # only for src/esm_embeddings.py
-torch>=2.1          # only for src/esm_embeddings.py

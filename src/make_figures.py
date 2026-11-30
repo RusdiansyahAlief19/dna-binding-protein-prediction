@@ -87,7 +87,37 @@ def fig_exp4():
     fig.savefig(RES / "fig_exp4_imbalance.png", dpi=150)
 
 
+def fig_exp5(tag="t12_35M"):
+    path = RES / f"exp5_esm2_{tag}.csv"
+    if not path.exists():
+        return
+    d = pd.read_csv(path)
+    groups = {"5a CV PDB1075": ("10-fold CV\nPDB1075", "SVM"),
+              "5c Benchmark 2024 (balanced + tuned)": ("Benchmark 2024\nindependent test", "SVM-Nystroem")}
+    feats = {"AAC+PHYS": "#257de0", "ESM-2": "#f47230", "ESM-2+AAC+PHYS": "#00b894"}
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
+    x = np.arange(len(groups))
+    for ax, metric, top in zip(axes, ["MCC", "AUC-ROC"], [0.85, 1.05]):
+        for i, (f, c) in enumerate(feats.items()):
+            vals = [d[(d.protocol == p) & (d.model == m) & (d.features == f)][metric].iloc[0]
+                    for p, (_, m) in groups.items()]
+            ax.bar(x + (i - 1) * 0.26, vals, 0.25, color=c, edgecolor="white", label=f)
+            for xi, v in zip(x, vals):
+                ax.text(xi + (i - 1) * 0.26, v + 0.012, f"{v:.2f}", ha="center", fontsize=7, color="#191919")
+        ax.set_xticks(x, [g for g, _ in groups.values()], fontsize=8)
+        ax.set_ylim(0, top)
+        ax.set_title("MCC" if metric == "MCC" else "AUC-ROC", loc="left", color="#191919")
+        ax.grid(axis="y", color="#e5e5e5", lw=0.6)
+        ax.set_axisbelow(True)
+    axes[0].legend(frameon=False, fontsize=8, loc="upper right", ncol=1)
+    fig.suptitle("Experiment 5: ESM-2 embeddings vs handcrafted features (SVM)",
+                 x=0.01, ha="left", color="#191919", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(RES / "fig_exp5_esm2.png", dpi=150)
+
+
 if __name__ == "__main__":
+    fig_exp5()
     fig_exp1()
     fig_exp3()
     fig_exp4()

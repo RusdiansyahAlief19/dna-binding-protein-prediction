@@ -2,8 +2,9 @@
 
 > Can a protein's amino-acid sequence alone tell us whether it binds DNA?
 > This project builds a reproducible pipeline that answers that with interpretable,
-> handcrafted sequence features and classical machine learning, and evaluates it
-> honestly on a leakage-free 2024 benchmark.
+> handcrafted sequence features and classical machine learning, evaluates it honestly
+> on a leakage-free 2024 benchmark, and compares it with ESM-2 protein language model
+> embeddings (MCC 0.42 → 0.57).
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](requirements.txt)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-orange)](https://scikit-learn.org)
@@ -138,6 +139,46 @@ What this shows:
 Full results: [`results/exp4_imbalance_AAC_PHYS.csv`](results/exp4_imbalance_AAC_PHYS.csv),
 [`results/exp4_imbalance_ALL.csv`](results/exp4_imbalance_ALL.csv).
 
+### Experiment 5: ESM-2 protein language model embeddings
+
+Exp. 4 showed that handcrafted features hit a ceiling (AUC ≈ 0.79). Exp. 5 replaces
+them with mean-pooled embeddings from the pretrained protein language model
+**ESM-2 (35M parameters, 480-dim)** and repeats the earlier protocols with the same
+classifiers: 10-fold CV on PDB1075 (Exp. 1 protocol), PDB1075 → PDB186 (Exp. 2,
+default hyper-parameters) and Benchmark 2024 with class weighting + tuned threshold
+(Exp. 4 protocol). Embeddings were extracted on a free Colab T4 GPU with
+[`notebooks/esm2_embeddings_colab.ipynb`](notebooks/esm2_embeddings_colab.ipynb).
+
+![Experiment 5](results/fig_exp5_esm2.png)
+
+**Benchmark 2024 independent test (n = 13,452), balanced + tuned threshold**
+
+| Features | Dim | Model | Accuracy | MCC | AUC | Sensitivity | Specificity |
+|---|---|---|---|---|---|---|---|
+| AAC+PHYS (best of Exp. 4) | 34 | SVM-Nystroem | 0.741 | 0.419 | 0.790 | 0.618 | 0.802 |
+| ESM-2 | 480 | SVM-Nystroem | 0.786 | 0.548 | 0.868 | **0.780** | 0.790 |
+| ESM-2 | 480 | Random Forest | 0.795 | 0.541 | 0.858 | 0.702 | 0.842 |
+| **ESM-2 + AAC+PHYS** | 514 | **SVM-Nystroem** | **0.808** | **0.568** | **0.869** | 0.714 | **0.854** |
+
+**10-fold CV on PDB1075 (SVM)**: MCC 0.515 → **0.671** (ESM-2) / 0.673 (ESM-2 + AAC+PHYS),
+AUC 0.833 → 0.901.
+
+**PDB186**: ESM-2 + AAC+PHYS with Logistic Regression reaches MCC 0.693 on the full set,
+and on the 90-protein non-redundant subset the best MCC rises from ≈ 0.20 to 0.31 (SVM).
+With only 5 DBPs in that subset, these numbers are indicative only.
+
+What this shows:
+
+- A frozen, mid-sized language model with an off-the-shelf classifier lifts MCC on
+  the leakage-free benchmark from **0.42 to 0.57 (+36 %)** and AUC from 0.79 to 0.87,
+  breaking the ceiling seen in Exp. 4.
+- Handcrafted features still add a little on top of ESM-2 (MCC 0.548 → 0.568), so they
+  carry complementary information.
+- The gain holds across all three classifiers, so it comes from the representation,
+  not from the model choice.
+
+Full results: [`results/exp5_esm2_t12_35M.csv`](results/exp5_esm2_t12_35M.csv).
+
 ## Key takeaways
 
 1. Simple composition + physicochemical features (34 dims) beat 400+ dim feature sets.
@@ -146,7 +187,9 @@ Full results: [`results/exp4_imbalance_AAC_PHYS.csv`](results/exp4_imbalance_AAC
    sequence redundancy with PDB1075.
 4. On a clean 2024 benchmark, classical features plateau at AUC ≈ 0.79. Class weighting
    and threshold tuning raise sensitivity from 0.47 to 0.62 without hurting MCC, but
-   cannot raise that ceiling, which motivates learned representations (protein language models).
+   cannot raise that ceiling.
+5. Pretrained ESM-2 embeddings break that ceiling: MCC 0.42 → 0.57 and AUC 0.79 → 0.87
+   on Benchmark 2024, with the best results from combining ESM-2 with AAC+PHYS.
 
 ## Reproduce
 
@@ -162,6 +205,9 @@ python src/run_experiments.py --exp independent  # Exp. 2  (~5 min)
 python src/run_experiments.py --exp bench2024    # Exp. 3  (~15 min)
 python src/run_experiments.py --exp imbalance --features ALL       # Exp. 4 (~20 min)
 python src/run_experiments.py --exp imbalance --features AAC+PHYS  # Exp. 4 (~10 min)
+# Exp. 5 needs ESM-2 embeddings: run notebooks/esm2_embeddings_colab.ipynb on a GPU,
+# put the esm2_*.npz files in data/processed/, then:
+python src/run_experiments.py --exp esm
 python src/make_figures.py                       # figures for this README
 ```
 
@@ -193,7 +239,8 @@ docs/README_id.md     original Indonesian notes
 
 - [x] Class weighting and threshold tuning to raise sensitivity on Benchmark 2024
 - [x] Train SVM on the full Benchmark 2024 training set (Nystroem kernel approximation)
-- [ ] Protein language model embeddings (ESM-2) as a modern baseline
+- [x] Protein language model embeddings (ESM-2 35M) as a modern baseline
+- [ ] Larger ESM-2 models (150M / 650M) and fine-tuning instead of frozen embeddings
 - [ ] CD-HIT-2D redundancy check to confirm the lightweight identity filter
 
 ## References
@@ -203,6 +250,7 @@ docs/README_id.md     original Indonesian notes
 - Zaitzeff A. et al. (2021). Improved data sets and evaluation methods for the automatic prediction of DNA-binding proteins. [bioRxiv](https://www.biorxiv.org/content/10.1101/2021.04.09.439184)
 - Benchmarking recent computational tools for DNA-binding protein identification (2024). *Briefings in Bioinformatics* 26(1):bbae634. [PMC11630855](https://pmc.ncbi.nlm.nih.gov/articles/PMC11630855)
 - Dubchak I. et al. (1995). Prediction of protein folding class using global description of amino acid sequence. *PNAS*.
+- Lin Z. et al. (2023). Evolutionary-scale prediction of atomic-level protein structure with a language model. *Science* 379, 1123-1130. (ESM-2)
 
 Data sources: [784221489/DBP-PSSM](https://github.com/784221489/DBP-PSSM) (PDB1075, PDB186) and
 [Rafeed-bot/DNA_BP_Benchmarking](https://github.com/Rafeed-bot/DNA_BP_Benchmarking) (Benchmark 2024).

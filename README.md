@@ -217,6 +217,25 @@ Full results: [`results/exp5b_stats_t12_35M.json`](results/exp5b_stats_t12_35M.j
 [`results/exp5b_150M_vs_35M.json`](results/exp5b_150M_vs_35M.json), and the per-protein test
 predictions in `results/exp5b_bench2024_predictions_*.csv.gz`.
 
+### Comparison with published tools (Benchmark 2024 test set)
+
+Our train/test split is exactly the 80/20 split of the benchmark paper (17,857/35,428 train,
+4,475/8,977 test), so results are directly comparable with the tools it evaluated.
+
+| Method | MCC | Sensitivity | Specificity | Source |
+|---|---|---|---|---|
+| ScanProsite | 0.372 | | | benchmark paper |
+| HMMER (jackhmmer) | 0.415 | | | benchmark paper |
+| AAC+PHYS + SVM-Nystroem | 0.419 | 0.618 | 0.802 | this work |
+| Local-DPP (best single tool, PSSM-based) | 0.449 | | | benchmark paper |
+| Majority vote: BLAST + Local-DPP + LSTM-CNN_Fusion | 0.508 | 0.655 | 0.848 | benchmark paper |
+| **ESM-2 150M + SVM-Nystroem** | **0.583** | 0.689 | 0.882 | this work |
+
+A frozen ESM-2 150M embedding with a kernel SVM beats both the best single tool and the
+three-tool ensemble, without any homology search or PSSM construction. Published numbers are
+taken from the [bioRxiv preprint](https://www.biorxiv.org/content/10.1101/2024.09.01.610735) of the
+benchmark paper; they still need to be checked against Table 6 of the published version.
+
 ## Key takeaways
 
 1. Simple composition + physicochemical features (34 dims) beat 400+ dim feature sets.
@@ -229,6 +248,8 @@ predictions in `results/exp5b_bench2024_predictions_*.csv.gz`.
 5. Pretrained ESM-2 embeddings break that ceiling, significantly: MCC 0.42 → 0.58 and
    AUC 0.79 → 0.88 on Benchmark 2024 with ESM-2 150M. A bigger model helps; with it,
    handcrafted features no longer add anything.
+6. ESM-2 150M (MCC 0.583) outperforms the best published tool (Local-DPP, 0.449) and the
+   benchmark's three-tool ensemble (0.508) on the same test set.
 
 ## Reproduce
 

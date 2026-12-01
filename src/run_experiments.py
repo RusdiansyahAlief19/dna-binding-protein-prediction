@@ -7,6 +7,7 @@ Pemakaian (dari folder proyek):
     python src/run_experiments.py --exp bench2024    # Eksp. 3: dataset benchmark 2024
     python src/run_experiments.py --exp imbalance    # Eksp. 4: class weight + threshold tuning
     python src/run_experiments.py --exp esm          # Eksp. 5: ESM-2 embedding (butuh src/esm_embeddings.py)
+    python src/run_experiments.py --exp esm-stats    # Eksp. 5b: uji signifikansi ESM-2
 
 Hasil (CSV + gambar) disimpan di folder results/.
 """
@@ -391,9 +392,88 @@ def exp_esm(tag: str = "t12_35M"):
     return rows
 
 
+# ------------------------------------------------------------------ Eksp. 5b
+def exp_esm_stats(tag: str = "t12_35M", bench: bool = True, n_boot: int = 1000):
+    """Eksp. 5b: apakah keunggulan ESM-2 signifikan secara statistik?
+
+    PDB1075  : 10-fold CV (fold sama dengan Eksp. 1), SVM; Wilcoxon signed-rank per fold pada MCC/AUC.
+    Bench2024: SVM-Nystroem balanced + threshold tuned (protokol Eksp. 4/5c);
+               bootstrap 95% CI untuk MCC & AUC, McNemar (prediksi), DeLong (AUC).
+    """
+    from itertools import combinations
+    from sklearn.metrics import matthews_corrcoef, roc_auc_score
+    from stats_tests import bootstrap_ci, delong_test, mcnemar_test
+    print(f"\n=== Eksperimen 5b: uji signifikansi ESM-2 ({tag}) ===")
+    out = {"tag": tag}
+
+    df = load_dataset(RAW / "PDB1075.fasta")
+    fs = _esm_feature_sets(cached_features("pdb1075", df), load_esm("pdb1075", df, tag))
+    y = df["label"].values
+    skf = StratifiedKFold(n_splits=10, shuffle=True, random_state=SEED)
+    folds = {}
+    for name, Xdf in fs.items():
+        X = Xdf.values
+        model = _esm_models(X.shape[1], balanced=False)["SVM"]
+        folds[name] = pd.DataFrame([compute_metrics(y[va], (c := clone(model).fit(X[tr], y[tr])).predict(X[va]),
+                                                    positive_score(c, X[va]))
+                                    for tr, va in skf.split(X, y)])
+    cv = {}
+    for a, b in combinations(fs, 2):
+        cv[f"{b} vs {a}"] = {m: {"mean_diff": float((folds[b][m] - folds[a][m]).mean()),
+                                 "wilcoxon_p": float(wilcoxon(folds[b][m], folds[a][m]).pvalue)}
+                             for m in ("MCC", "AUC-ROC")}
+    out["pdb1075_cv_svm"] = {"per_feature_set": {k: {m: float(v[m].mean()) for m in ("MCC", "AUC-ROC")}
+                                                 for k, v in folds.items()},
+                             "pairwise": cv}
+    for k, v in cv.items():
+        print(f"  CV  {k:32s} dMCC={v['MCC']['mean_diff']:+.3f} p={v['MCC']['wilcoxon_p']:.4f} | "
+              f"dAUC={v['AUC-ROC']['mean_diff']:+.3f} p={v['AUC-ROC']['wilcoxon_p']:.4f}")
+
+    if bench:
+        btr, bte = load_dataset(RAW / "benchmark2024/Train.fasta"), load_dataset(RAW / "benchmark2024/Test.fasta")
+        tr_fs = _esm_feature_sets(cached_features("bench2024_train", btr), load_esm("bench2024_train", btr, tag))
+        te_fs = _esm_feature_sets(cached_features("bench2024_test", bte), load_esm("bench2024_test", bte, tag))
+        y2, yte = btr["label"].values, bte["label"].values
+        idx_fit, idx_val = train_test_split(np.arange(len(y2)), test_size=0.2, stratify=y2, random_state=SEED)
+        preds, scores, per = {}, {}, {}
+        for name in tr_fs:
+            Xa, Xb = tr_fs[name].values, te_fs[name].values
+            model = _esm_models(Xa.shape[1], balanced=True)["SVM-Nystroem"]
+            clf = clone(model).fit(Xa[idx_fit], y2[idx_fit])
+            thr = _best_threshold(y2[idx_val], positive_score(clf, Xa[idx_val]))
+            clf = clone(model).fit(Xa, y2)
+            scores[name] = positive_score(clf, Xb)
+            preds[name] = (scores[name] >= thr).astype(int)
+            per[name] = {"MCC_95CI": bootstrap_ci(matthews_corrcoef, yte, preds[name], n_boot=n_boot),
+                         "AUC_95CI": bootstrap_ci(roc_auc_score, yte, scores[name], n_boot=n_boot)}
+            print(f"  B24 {name:16s} MCC={per[name]['MCC_95CI'][0]:.3f} "
+                  f"[{per[name]['MCC_95CI'][1]:.3f}, {per[name]['MCC_95CI'][2]:.3f}]  "
+                  f"AUC={per[name]['AUC_95CI'][0]:.3f} "
+                  f"[{per[name]['AUC_95CI'][1]:.3f}, {per[name]['AUC_95CI'][2]:.3f}]")
+        pair = {}
+        for a, b in combinations(tr_fs, 2):
+            pair[f"{b} vs {a}"] = {"mcnemar": mcnemar_test(yte, preds[b], preds[a]),
+                                   "delong": delong_test(yte, scores[b], scores[a])}
+            print(f"  B24 {b} vs {a}: McNemar p={pair[f'{b} vs {a}']['mcnemar']['p']:.2e}, "
+                  f"DeLong p={pair[f'{b} vs {a}']['delong']['p']:.2e}")
+        out["bench2024_svm_nystroem"] = {"per_feature_set": per, "pairwise": pair}
+        pd.DataFrame({"id": bte["id"].values, "label": yte,
+                      **{f"score_{k}": v for k, v in scores.items()},
+                      **{f"pred_{k}": v for k, v in preds.items()}}).to_csv(
+            RES / f"exp5b_bench2024_predictions_{tag}.csv.gz", index=False)
+    path = RES / f"exp5b_stats_{tag}.json"
+    if path.exists() and not bench:          # jangan hapus hasil benchmark yang sudah ada
+        old = json.loads(path.read_text())
+        old.update(out)
+        out = old
+    path.write_text(json.dumps(out, indent=2))
+    return out
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--exp", default="all", choices=["all", "cv", "independent", "bench2024", "imbalance", "esm"])
+    ap.add_argument("--exp", default="all", choices=["all", "cv", "independent", "bench2024", "imbalance", "esm", "esm-stats"])
+    ap.add_argument("--no-bench", action="store_true", help="esm-stats: only PDB1075 part")
     ap.add_argument("--esm-tag", default="t12_35M", help="ESM-2 model tag for --exp esm")
     ap.add_argument("--features", default="ALL", help="feature set for --exp imbalance (ALL or a key of FEATURE_SETS)")
     a = ap.parse_args()
@@ -407,3 +487,5 @@ if __name__ == "__main__":
         exp_imbalance(a.features)
     if a.exp == "esm":            # butuh embedding ESM-2 (src/esm_embeddings.py)
         exp_esm(a.esm_tag)
+    if a.exp == "esm-stats":
+        exp_esm_stats(a.esm_tag, bench=not a.no_bench)

@@ -1,0 +1,51 @@
+{
+  "tag": "t12_35M",
+  "pdb1075_cv_svm": {
+    "per_feature_set": {
+      "AAC+PHYS": {
+        "MCC": 0.5148873808879362,
+        "AUC-ROC": 0.8329857397504454
+      },
+      "ESM-2": {
+        "MCC": 0.6706109015369548,
+        "AUC-ROC": 0.9011298505416153
+      },
+      "ESM-2+AAC+PHYS": {
+        "MCC": 0.672583128558681,
+        "AUC-ROC": 0.9014726450020568
+      }
+    },
+    "pairwise": {
+      "ESM-2 vs AAC+PHYS": {
+        "MCC": {
+          "mean_diff": 0.15572352064901848,
+          "wilcoxon_p": 0.001953125
+        },
+        "AUC-ROC": {
+          "mean_diff": 0.06814411079116964,
+          "wilcoxon_p": 0.001953125
+        }
+      },
+      "ESM-2+AAC+PHYS vs AAC+PHYS": {
+        "MCC": {
+          "mean_diff": 0.15769574767074473,
+          "wilcoxon_p": 0.001953125
+        },
+        "AUC-ROC": {
+          "mean_diff": 0.06848690525161114,
+          "wilcoxon_p": 0.001953125
+        }
+      },
+      "ESM-2+AAC+PHYS vs ESM-2": {
+        "MCC": {
+          "mean_diff": 0.001972227021726247,
+          "wilcoxon_p": 0.9375
+        },
+        "AUC-ROC": {
+          "mean_diff": 0.00034279446044149786,
+          "wilcoxon_p": 0.359375
+        }
+      }
+    }
+  }
+}

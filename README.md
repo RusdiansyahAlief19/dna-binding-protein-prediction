@@ -167,6 +167,12 @@ AUC 0.833 → 0.901.
 and on the 90-protein non-redundant subset the best MCC rises from ≈ 0.20 to 0.31 (SVM).
 With only 5 DBPs in that subset, these numbers are indicative only.
 
+**CD-HIT-2D check (40% identity, `scripts/cdhit_check.sh`).** On PDB186, CD-HIT-2D keeps
+97 proteins (still only 5 DBPs), a superset of our 90, so the lightweight filter agrees.
+On Benchmark 2024 it removes only 450 of 13,452 test proteins (13,002 kept, 4,279 DBPs).
+On that subset ESM-2 150M reaches MCC 0.603 / AUC 0.889 vs 0.432 / 0.799 for AAC+PHYS,
+so the conclusions hold.
+
 What this shows:
 
 - A frozen, mid-sized language model with an off-the-shelf classifier lifts MCC on
@@ -308,7 +314,7 @@ docs/README_id.md     original Indonesian notes
 - [x] Protein language model embeddings (ESM-2 35M) as a modern baseline
 - [x] Significance tests (Wilcoxon, McNemar, DeLong, bootstrap CI) and ESM-2 150M
 - [ ] ESM-2 650M and fine-tuning instead of frozen embeddings
-- [ ] CD-HIT-2D redundancy check to confirm the lightweight identity filter
+- [x] CD-HIT-2D redundancy check to confirm the lightweight identity filter
 
 ## References
 

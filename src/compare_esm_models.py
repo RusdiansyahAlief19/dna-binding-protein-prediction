@@ -32,6 +32,6 @@ if __name__ == "__main__":
             "delong": delong_test(a["label"].values, a[f"score_{f}"].values, b[f"score_{f}"].values),
         }
         print(f, out[f"{f}: {args.a} vs {args.b}"])
-    name = {"t30_150M": "150M", "t12_35M": "35M"}
+    name = {"t33_650M": "650M", "t30_150M": "150M", "t12_35M": "35M"}
     path = RES / f"exp5b_{name.get(args.a, args.a)}_vs_{name.get(args.b, args.b)}.json"
     path.write_text(json.dumps(out, indent=2))

@@ -10,10 +10,41 @@
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-orange)](https://scikit-learn.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24719170-blue)](https://doi.org/10.5281/zenodo.24719170)
+[![Open demo in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RusdiansyahAlief19/dna-binding-protein-prediction/blob/main/notebooks/predict_demo_colab.ipynb)
 
 **Preprint:** Alief, R. (2026). *Protein language model embeddings outperform hand-crafted features for DNA-binding protein prediction on a redundancy-controlled benchmark.* Zenodo. https://doi.org/10.5281/zenodo.24719170 ([manuscript source](paper/manuscript.md))
 
 *Independent research project on sequence-based protein function prediction. Indonesian notes: [docs/README_id.md](docs/README_id.md).*
+
+## At a glance
+
+| | Hand-crafted features (AAC+PHYS) | ESM-2 150M embeddings |
+|---|---|---|
+| PDB1075, 10-fold CV (MCC / AUC) | 0.515 / 0.833 | **0.698 / 0.912** |
+| Benchmark 2024 test, n = 13,452 (MCC / AUC) | 0.419 / 0.790 | **0.583 / 0.879** |
+| Best published tool on the same test split (MCC) | Local-DPP 0.449 | |
+
+<p align="center">
+  <img src="results/figures_paper/fig4_roc_pr_benchmark.png" width="49%" alt="ROC and precision-recall curves on Benchmark 2024">
+  <img src="results/figures_paper/fig6_tools_comparison.png" width="49%" alt="MCC compared with published tools">
+</p>
+
+Three findings:
+
+1. **PDB186 leaks.** 78 of its 186 proteins are identical to PDB1075 training proteins. Remove
+   everything above 40 % identity and the best MCC falls from 0.607 to 0.218.
+2. **Hand-crafted features hit a ceiling.** On a redundancy-controlled 2024 benchmark they stop at
+   AUC ≈ 0.79, and class weighting or threshold tuning cannot move it.
+3. **Frozen protein language model embeddings break it.** ESM-2 150M with a kernel SVM reaches MCC 0.583
+   (95 % CI 0.569 to 0.598), significantly better under Wilcoxon, McNemar and DeLong tests, and above
+   every tool evaluated on the same split by the benchmark authors.
+
+## Try it
+
+- **Predict your own sequences:** [`notebooks/predict_demo_colab.ipynb`](notebooks/predict_demo_colab.ipynb)
+  (free Colab GPU, about 10 minutes). Paste FASTA, get a DNA-binding probability per protein.
+- **Reproduce the paper:** see [Reproduce](#reproduce) below.
+- **Read the paper:** [preprint on Zenodo](https://doi.org/10.5281/zenodo.24719170) or [source](paper/manuscript.md).
 
 ## Why it matters
 
@@ -24,13 +55,7 @@ proteins. A fast sequence-only classifier helps prioritise which proteins to stu
 
 ## Pipeline
 
-```
-FASTA ──► cleaning ──► feature extraction ──► 4 classifiers ──► evaluation
-          (non-standard AA,  AAC (20)            SVM (RBF)         10-fold CV
-           DNA-like seqs,    DPC (400)           Random Forest     independent test
-           duplicates)       PHYS (14)           Logistic Reg.     redundancy check
-                             CTD (21)            Naive Bayes       Friedman/Wilcoxon
-```
+![Pipeline](results/figures_paper/fig1_pipeline.png)
 
 | Feature group | Dim | What it captures |
 |---|---|---|
@@ -58,7 +83,7 @@ and verifies SHA-256 checksums against the exact versions used.
 
 ### Experiment 1: 10-fold CV on PDB1075
 
-![Experiment 1](results/fig_exp1_mcc.png)
+![Experiment 1: CV heatmap](results/figures_paper/fig3_cv_heatmap.png)
 
 | Features | Model | Accuracy | MCC | AUC |
 |---|---|---|---|---|
@@ -80,6 +105,8 @@ hurt every model on this small dataset. Full table: [`results/exp1_cv_pdb1075.cs
 | SVM | 0.710 | 0.423 | 0.023 |
 | Logistic Regression | 0.683 | 0.366 | 0.130 |
 | Naive Bayes | 0.629 | 0.260 | 0.159 |
+
+![PDB186 identity to PDB1075](results/figures_paper/fig2_pdb186_leakage.png)
 
 **Data leakage finding:** 78 of the 186 PDB186 proteins are ≥ 99.9 % identical to a
 PDB1075 training sequence. Removing every test protein with ≥ 40 % identity to
@@ -221,6 +248,11 @@ What this shows:
   same AUC) but nothing to the 150M model: the bigger model already captures what
   composition and physicochemical features describe.
 
+![Confusion matrices on Benchmark 2024](results/figures_paper/fig5_confusion_benchmark.png)
+
+On the 13,452-protein test set, ESM-2 150M finds 317 more DNA-binding proteins than AAC+PHYS
+and raises 720 fewer false alarms.
+
 Full results: [`results/exp5b_stats_t12_35M.json`](results/exp5b_stats_t12_35M.json),
 [`results/exp5b_stats_t30_150M.json`](results/exp5b_stats_t30_150M.json),
 [`results/exp5b_150M_vs_35M.json`](results/exp5b_150M_vs_35M.json), and the per-protein test
@@ -231,19 +263,22 @@ predictions in `results/exp5b_bench2024_predictions_*.csv.gz`.
 Our train/test split is exactly the 80/20 split of the benchmark paper (17,857/35,428 train,
 4,475/8,977 test), so results are directly comparable with the tools it evaluated.
 
-| Method | MCC | Sensitivity | Specificity | Source |
-|---|---|---|---|---|
-| ScanProsite | 0.372 | | | benchmark paper |
-| HMMER (jackhmmer) | 0.415 | | | benchmark paper |
-| AAC+PHYS + SVM-Nystroem | 0.419 | 0.618 | 0.802 | this work |
-| Local-DPP (best single tool, PSSM-based) | 0.449 | | | benchmark paper |
-| Majority vote: BLAST + Local-DPP + LSTM-CNN_Fusion | 0.508 | 0.655 | 0.848 | benchmark paper |
-| **ESM-2 150M + SVM-Nystroem** | **0.583** | 0.689 | 0.882 | this work |
+| Method | MCC | Source |
+|---|---|---|
+| ScanProsite | 0.372 | Luo et al. 2025, Table 6 |
+| BLAST | 0.402 | Luo et al. 2025, Table 6 |
+| HMMER | 0.415 | Luo et al. 2025, Table 6 |
+| AAC+PHYS + SVM-Nystroem | 0.419 | this work |
+| LSTM-CNN_Fusion | 0.426 | Luo et al. 2025, Table 6 |
+| Local-DPP (best tool, PSSM-based) | 0.449 | Luo et al. 2025, Table 6 |
+| **ESM-2 150M + SVM-Nystroem** | **0.583** | this work |
 
-A frozen ESM-2 150M embedding with a kernel SVM beats both the best single tool and the
-three-tool ensemble, without any homology search or PSSM construction. Published numbers are
-taken from the [bioRxiv preprint](https://www.biorxiv.org/content/10.1101/2024.09.01.610735) of the
-benchmark paper; they still need to be checked against Table 6 of the published version.
+![Comparison with published tools](results/figures_paper/fig6_tools_comparison.png)
+
+A frozen ESM-2 150M embedding with a kernel SVM beats every tool evaluated on this split, without
+homology search or PSSM construction. Two caveats: the tool numbers are taken from the published
+benchmark (Briefings in Bioinformatics 26(1):bbae634, Table 6), not re-run here, and those tools were
+used as distributed rather than retrained on this training set.
 
 ## Key takeaways
 
@@ -257,8 +292,8 @@ benchmark paper; they still need to be checked against Table 6 of the published 
 5. Pretrained ESM-2 embeddings break that ceiling, significantly: MCC 0.42 → 0.58 and
    AUC 0.79 → 0.88 on Benchmark 2024 with ESM-2 150M. A bigger model helps; with it,
    handcrafted features no longer add anything.
-6. ESM-2 150M (MCC 0.583) outperforms the best published tool (Local-DPP, 0.449) and the
-   benchmark's three-tool ensemble (0.508) on the same test set.
+6. ESM-2 150M (MCC 0.583) outperforms the best published tool on the same test set
+   (Local-DPP, MCC 0.449).
 
 ## Reproduce
 
@@ -278,8 +313,16 @@ python src/run_experiments.py --exp imbalance --features AAC+PHYS  # Exp. 4 (~10
 # notebooks/esm2_embeddings_colab.ipynb on a GPU; put the esm2_*.npz files in data/processed/, then:
 python src/run_experiments.py --exp esm
 python src/run_experiments.py --exp esm-stats --esm-tag t12_35M   # Exp. 5b (also t30_150M)
-python src/make_figures.py                       # figures for this README
+python src/compare_esm_models.py --a t30_150M --b t12_35M         # 150M vs 35M tests
+python src/make_figures.py                       # experiment figures
+python src/paper_figures.py                      # paper / README figures
 ```
+
+**Experiment 6 (in progress): ESM-2 650M and fine-tuning.**
+[`notebooks/exp6_650m_finetune_colab.ipynb`](notebooks/exp6_650m_finetune_colab.ipynb) extracts
+frozen ESM-2 650M embeddings and runs the Exp. 5b protocol on them, then fine-tunes the last two
+layers of ESM-2 35M with a small classification head ([`src/finetune_esm.py`](src/finetune_esm.py)).
+It runs on a free Colab T4 in about 4 hours and saves everything to Google Drive.
 
 **Precomputed ESM-2 embeddings** (35M and 150M, all four datasets, ~150 MB) and the Colab outputs
 are available in this [Google Drive folder](https://drive.google.com/drive/folders/1VBa1Ig7nYsD0TEMyL9dMDULbHbNV8ygZ).
@@ -295,19 +338,30 @@ differences in the solver.
 
 ```
 src/
-  data_loader.py      FASTA parsing and cleaning
-  features.py         AAC, DPC, TPC, PHYS, CTD feature extraction
-  redundancy.py       test-vs-train identity check (lightweight CD-HIT-2D substitute)
-  models.py           4 models + hyper-parameter grids
-  evaluation.py       Acc, Precision, Sn, Sp, F1, MCC, AUC
-  run_experiments.py  Experiments 1-5
-  esm_embeddings.py   ESM-2 protein language model embeddings (GPU recommended)
-  make_figures.py     README figures
-notebooks/esm2_embeddings_colab.ipynb   one-click ESM-2 extraction on Google Colab
-scripts/download_data.sh
+  data_loader.py          FASTA parsing and cleaning
+  features.py             AAC, DPC, TPC, PHYS, CTD feature extraction
+  redundancy.py           test-vs-train identity check (lightweight CD-HIT-2D substitute)
+  models.py               4 models + hyper-parameter grids
+  evaluation.py           Acc, Precision, Sn, Sp, F1, MCC, AUC
+  stats_tests.py          Wilcoxon, McNemar, DeLong, bootstrap CI
+  run_experiments.py      Experiments 1-5b
+  esm_embeddings.py       ESM-2 protein language model embeddings (GPU recommended)
+  compare_esm_models.py   paired tests between two ESM-2 model sizes
+  finetune_esm.py         Experiment 6: partial fine-tuning of ESM-2
+  make_figures.py         experiment figures
+  paper_figures.py        paper and README figures (results/figures_paper/)
+  paper_figures_jiki.py   single-column figures for the journal version
+notebooks/
+  predict_demo_colab.ipynb          predict DNA binding for your own sequences
+  esm2_embeddings_colab.ipynb       ESM-2 35M / 150M extraction on Colab
+  exp5_followup_colab.ipynb         Exp. 5b on Colab
+  exp6_650m_finetune_colab.ipynb    Exp. 6: ESM-2 650M and fine-tuning on Colab
+paper/                    manuscript source (Markdown), PDF and journal build script
+scripts/download_data.sh  data download with SHA-256 checks
+scripts/cdhit_check.sh    CD-HIT-2D redundancy check
 data/checksums.sha256
-results/              CSVs, figures, statistical tests, run log
-docs/README_id.md     original Indonesian notes
+results/                  CSVs, JSON statistics, predictions, figures, run log
+docs/README_id.md         Indonesian notes
 ```
 
 ## Roadmap
@@ -316,7 +370,7 @@ docs/README_id.md     original Indonesian notes
 - [x] Train SVM on the full Benchmark 2024 training set (Nystroem kernel approximation)
 - [x] Protein language model embeddings (ESM-2 35M) as a modern baseline
 - [x] Significance tests (Wilcoxon, McNemar, DeLong, bootstrap CI) and ESM-2 150M
-- [ ] ESM-2 650M and fine-tuning instead of frozen embeddings
+- [ ] ESM-2 650M and fine-tuning instead of frozen embeddings (notebook ready, Exp. 6)
 - [x] CD-HIT-2D redundancy check to confirm the lightweight identity filter
 
 ## References
@@ -324,7 +378,7 @@ docs/README_id.md     original Indonesian notes
 - Liu B. et al. (2014). iDNA-Prot|dis: identifying DNA-binding proteins by incorporating amino acid distance-pairs and reduced alphabet profile into the general pseudo amino acid composition. *PLoS ONE*.
 - Lou W. et al. (2014). Sequence based prediction of DNA-binding proteins based on hybrid feature selection using random forest and Gaussian naïve Bayes. *PLoS ONE*.
 - Zaitzeff A. et al. (2021). Improved data sets and evaluation methods for the automatic prediction of DNA-binding proteins. [bioRxiv](https://www.biorxiv.org/content/10.1101/2021.04.09.439184)
-- Benchmarking recent computational tools for DNA-binding protein identification (2024). *Briefings in Bioinformatics* 26(1):bbae634. [PMC11630855](https://pmc.ncbi.nlm.nih.gov/articles/PMC11630855)
+- Luo X., Chi A.S.Y., Lin A.H., Ong T.J., Wong L., Rahman C.R. (2025). Benchmarking recent computational tools for DNA-binding protein identification. *Briefings in Bioinformatics* 26(1):bbae634. [PMC11630855](https://pmc.ncbi.nlm.nih.gov/articles/PMC11630855)
 - Dubchak I. et al. (1995). Prediction of protein folding class using global description of amino acid sequence. *PNAS*.
 - Lin Z. et al. (2023). Evolutionary-scale prediction of atomic-level protein structure with a language model. *Science* 379, 1123-1130. (ESM-2)
 

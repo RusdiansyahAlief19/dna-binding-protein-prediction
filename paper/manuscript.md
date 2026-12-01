@@ -126,10 +126,10 @@ All comparisons between ESM-2 and AAC+PHYS were significant (Table 4). On PDB107
 | ESM-2 35M vs AAC+PHYS | 0.002 | 8 × 10⁻³³ | 5 × 10⁻¹²⁶ |
 | ESM-2 150M vs AAC+PHYS | 0.002 | 1 × 10⁻⁹³ | 6 × 10⁻¹⁵⁹ |
 | ESM-2 150M vs ESM-2 35M | not tested | 3 × 10⁻²⁵ | 2 × 10⁻¹⁰ |
-| 35M: adding AAC+PHYS | 0.94 | 1 × 10⁻²⁹ | 0.06 |
+| 35M: adding AAC+PHYS | 0.94 | 1 × 10⁻²¹ | 0.06 |
 | 150M: adding AAC+PHYS | 0.74 | 0.07 | 0.60 |
 
-The last two rows address whether hand-crafted features still contribute. With the 35M model, appending AAC+PHYS changed which proteins were predicted correctly (McNemar p ≈ 10⁻²⁹) but did not change the AUC (DeLong p = 0.06). The extra features helped the classifier place its decision threshold rather than adding discriminative information. With the 150M model, appending AAC+PHYS made no significant difference under any test, which suggests that the larger model already encodes the compositional and physicochemical information that these descriptors provide.
+The last two rows address whether hand-crafted features still contribute. With the 35M model, appending AAC+PHYS changed which proteins were predicted correctly (McNemar p ≈ 10⁻²¹) but did not change the AUC (DeLong p = 0.06). The extra features helped the classifier place its decision threshold rather than adding discriminative information. With the 150M model, appending AAC+PHYS made no significant difference under any test, which suggests that the larger model already encodes the compositional and physicochemical information that these descriptors provide.
 
 ## 3.6 Comparison with published tools
 

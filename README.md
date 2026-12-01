@@ -9,6 +9,9 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](requirements.txt)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-orange)](https://scikit-learn.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24719170-blue)](https://doi.org/10.5281/zenodo.24719170)
+
+**Preprint:** Alief, R. (2026). *Protein language model embeddings outperform hand-crafted features for DNA-binding protein prediction on a redundancy-controlled benchmark.* Zenodo. https://doi.org/10.5281/zenodo.24719170 ([manuscript source](paper/manuscript.md))
 
 *Independent research project on sequence-based protein function prediction. Indonesian notes: [docs/README_id.md](docs/README_id.md).*
 

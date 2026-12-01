@@ -6,7 +6,7 @@ Untuk tiap sekuens uji:
   3. identitas = jumlah posisi identik / panjang sekuens yang lebih pendek
 Sekuens uji dengan identitas maks >= `threshold` terhadap data latih dianggap bocor (leakage).
 
-Untuk skripsi, CD-HIT tetap direkomendasikan (http://weizhong-lab.ucsd.edu/cdhit-web-server):
+Untuk hasil yang dilaporkan, CD-HIT tetap direkomendasikan (http://weizhong-lab.ucsd.edu/cdhit-web-server):
   cd-hit-2d -i train.fasta -i2 test.fasta -o test_nr.fasta -c 0.4 -n 2
 Modul ini dipakai kalau CD-HIT tidak tersedia.
 """

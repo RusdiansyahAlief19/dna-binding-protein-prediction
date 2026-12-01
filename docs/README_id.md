@@ -1,7 +1,12 @@
-# Klasifikasi DNA-Binding Protein (DBP) dengan Fitur Sekuens & ML Konvensional
+# Prediksi DNA-Binding Protein (DBP) dari Sekuens: Fitur Buatan Tangan vs Model Bahasa Protein
 
-Pipeline skripsi: FASTA -> preprocessing -> fitur (AAC, DPC, TPC, fisikokimia, CTD)
--> SVM / Random Forest / Naive Bayes / Logistic Regression -> evaluasi.
+Catatan riset dalam Bahasa Indonesia. Hasil lengkap Eksperimen 1-5b ada di [README utama](../README.md).
+
+Pipeline riset: FASTA -> preprocessing -> fitur (AAC, DPC, TPC, fisikokimia, CTD, embedding ESM-2)
+-> SVM / Random Forest / Naive Bayes / Logistic Regression -> evaluasi + uji statistik.
+
+Embedding ESM-2 (35M dan 150M) yang sudah dihitung tersedia di
+[Google Drive](https://drive.google.com/drive/folders/1VBa1Ig7nYsD0TEMyL9dMDULbHbNV8ygZ).
 
 ## Struktur
 ```

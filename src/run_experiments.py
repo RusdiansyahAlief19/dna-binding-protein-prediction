@@ -1,4 +1,4 @@
-"""Menjalankan seluruh eksperimen skripsi.
+"""Menjalankan seluruh eksperimen riset.
 
 Pemakaian (dari folder proyek):
     python src/run_experiments.py --exp all          # semua

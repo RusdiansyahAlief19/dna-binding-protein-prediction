@@ -10,7 +10,7 @@
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-orange)](https://scikit-learn.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-*Undergraduate thesis project (skripsi). Indonesian notes: [docs/README_id.md](docs/README_id.md).*
+*Independent research project on sequence-based protein function prediction. Indonesian notes: [docs/README_id.md](docs/README_id.md).*
 
 ## Why it matters
 
@@ -244,12 +244,17 @@ python src/run_experiments.py --exp independent  # Exp. 2  (~5 min)
 python src/run_experiments.py --exp bench2024    # Exp. 3  (~15 min)
 python src/run_experiments.py --exp imbalance --features ALL       # Exp. 4 (~20 min)
 python src/run_experiments.py --exp imbalance --features AAC+PHYS  # Exp. 4 (~10 min)
-# Exp. 5 needs ESM-2 embeddings: run notebooks/esm2_embeddings_colab.ipynb on a GPU,
-# put the esm2_*.npz files in data/processed/, then:
+# Exp. 5 needs ESM-2 embeddings: download the precomputed ones (see below) or run
+# notebooks/esm2_embeddings_colab.ipynb on a GPU; put the esm2_*.npz files in data/processed/, then:
 python src/run_experiments.py --exp esm
 python src/run_experiments.py --exp esm-stats --esm-tag t12_35M   # Exp. 5b (also t30_150M)
 python src/make_figures.py                       # figures for this README
 ```
+
+**Precomputed ESM-2 embeddings** (35M and 150M, all four datasets, ~150 MB) and the Colab outputs
+are available in this [Google Drive folder](https://drive.google.com/drive/folders/1VBa1Ig7nYsD0TEMyL9dMDULbHbNV8ygZ).
+Files are named `esm2_<model>_<dataset>.npz` (arrays `X` float16, `id`, `label`, rows in the
+order of `data_loader.load_dataset`).
 
 All randomness is seeded (`SEED = 42`). A full re-run from a fresh environment
 reproduced every number exactly, except Logistic Regression on Benchmark 2024

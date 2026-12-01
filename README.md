@@ -4,7 +4,7 @@
 > This project builds a reproducible pipeline that answers that with interpretable,
 > handcrafted sequence features and classical machine learning, evaluates it honestly
 > on a leakage-free 2024 benchmark, and compares it with ESM-2 protein language model
-> embeddings (MCC 0.42 → 0.57).
+> embeddings (MCC 0.42 → 0.58).
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](requirements.txt)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-orange)](https://scikit-learn.org)
@@ -179,6 +179,44 @@ What this shows:
 
 Full results: [`results/exp5_esm2_t12_35M.csv`](results/exp5_esm2_t12_35M.csv).
 
+### Experiment 5b: is the ESM-2 gain significant, and does a bigger model help?
+
+Exp. 5b repeats the comparison with statistical tests and adds the larger
+**ESM-2 150M (640-dim)** model ([`notebooks/exp5_followup_colab.ipynb`](notebooks/exp5_followup_colab.ipynb)).
+Benchmark 2024 uses SVM-Nystroem with class weighting + tuned threshold; brackets are
+bootstrap 95 % confidence intervals (1,000 resamples).
+
+| Features | PDB1075 CV MCC | PDB1075 CV AUC | Benchmark 2024 MCC [95 % CI] | Benchmark 2024 AUC [95 % CI] |
+|---|---|---|---|---|
+| AAC+PHYS | 0.515 | 0.833 | 0.419 [0.402, 0.434] | 0.790 [0.781, 0.798] |
+| ESM-2 35M | 0.671 | 0.901 | 0.548 [0.533, 0.562] | 0.868 [0.862, 0.875] |
+| ESM-2 35M + AAC+PHYS | 0.673 | 0.901 | 0.568 [0.553, 0.583] | 0.869 [0.863, 0.875] |
+| **ESM-2 150M** | **0.698** | **0.912** | 0.583 [0.569, 0.598] | 0.879 [0.873, 0.886] |
+| ESM-2 150M + AAC+PHYS | 0.693 | 0.912 | **0.584** [0.569, 0.597] | **0.880** [0.874, 0.886] |
+
+Significance tests (two-sided):
+
+| Comparison | PDB1075 (Wilcoxon, 10 folds) | Benchmark 2024 McNemar | Benchmark 2024 DeLong (AUC) |
+|---|---|---|---|
+| ESM-2 35M vs AAC+PHYS | p = 0.002 | p = 8 × 10⁻³³ | p = 5 × 10⁻¹²⁶ |
+| ESM-2 150M vs AAC+PHYS | p = 0.002 | p = 1 × 10⁻⁹³ | p = 6 × 10⁻¹⁵⁹ |
+| ESM-2 150M vs ESM-2 35M | n/a | p = 3 × 10⁻²⁵ | p = 2 × 10⁻¹⁰ |
+| 35M: + AAC+PHYS vs ESM-2 alone | p = 0.94 | p = 1 × 10⁻²¹ | p = 0.06 |
+| 150M: + AAC+PHYS vs ESM-2 alone | p = 0.74 | p = 0.07 | p = 0.60 |
+
+What this shows:
+
+- The ESM-2 gain over handcrafted features is significant under every test, on both datasets.
+- The larger 150M model is significantly better than 35M (MCC 0.548 → 0.583, AUC 0.868 → 0.879).
+- Handcrafted features add a little to the small 35M model (a better threshold decision,
+  same AUC) but nothing to the 150M model: the bigger model already captures what
+  composition and physicochemical features describe.
+
+Full results: [`results/exp5b_stats_t12_35M.json`](results/exp5b_stats_t12_35M.json),
+[`results/exp5b_stats_t30_150M.json`](results/exp5b_stats_t30_150M.json),
+[`results/exp5b_150M_vs_35M.json`](results/exp5b_150M_vs_35M.json), and the per-protein test
+predictions in `results/exp5b_bench2024_predictions_*.csv.gz`.
+
 ## Key takeaways
 
 1. Simple composition + physicochemical features (34 dims) beat 400+ dim feature sets.
@@ -188,8 +226,9 @@ Full results: [`results/exp5_esm2_t12_35M.csv`](results/exp5_esm2_t12_35M.csv).
 4. On a clean 2024 benchmark, classical features plateau at AUC ≈ 0.79. Class weighting
    and threshold tuning raise sensitivity from 0.47 to 0.62 without hurting MCC, but
    cannot raise that ceiling.
-5. Pretrained ESM-2 embeddings break that ceiling: MCC 0.42 → 0.57 and AUC 0.79 → 0.87
-   on Benchmark 2024, with the best results from combining ESM-2 with AAC+PHYS.
+5. Pretrained ESM-2 embeddings break that ceiling, significantly: MCC 0.42 → 0.58 and
+   AUC 0.79 → 0.88 on Benchmark 2024 with ESM-2 150M. A bigger model helps; with it,
+   handcrafted features no longer add anything.
 
 ## Reproduce
 
@@ -208,6 +247,7 @@ python src/run_experiments.py --exp imbalance --features AAC+PHYS  # Exp. 4 (~10
 # Exp. 5 needs ESM-2 embeddings: run notebooks/esm2_embeddings_colab.ipynb on a GPU,
 # put the esm2_*.npz files in data/processed/, then:
 python src/run_experiments.py --exp esm
+python src/run_experiments.py --exp esm-stats --esm-tag t12_35M   # Exp. 5b (also t30_150M)
 python src/make_figures.py                       # figures for this README
 ```
 
@@ -240,7 +280,8 @@ docs/README_id.md     original Indonesian notes
 - [x] Class weighting and threshold tuning to raise sensitivity on Benchmark 2024
 - [x] Train SVM on the full Benchmark 2024 training set (Nystroem kernel approximation)
 - [x] Protein language model embeddings (ESM-2 35M) as a modern baseline
-- [ ] Larger ESM-2 models (150M / 650M) and fine-tuning instead of frozen embeddings
+- [x] Significance tests (Wilcoxon, McNemar, DeLong, bootstrap CI) and ESM-2 150M
+- [ ] ESM-2 650M and fine-tuning instead of frozen embeddings
 - [ ] CD-HIT-2D redundancy check to confirm the lightweight identity filter
 
 ## References

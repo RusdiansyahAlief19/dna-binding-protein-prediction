@@ -19,3 +19,4 @@ td { padding: 2.5pt 5pt; border-bottom: 0.3px solid #ddd; }
 tr:last-child td { border-bottom: 1.2px solid #191919; }
 p.tcap { font-size: 8.8pt; margin: 8pt 0 3pt; text-align: left; break-after: avoid; }
 .refs p { font-size: 8.8pt; text-align: left; padding-left: 14pt; text-indent: -14pt; margin-bottom: 4pt; }
+h1, h2 { break-after: avoid; }

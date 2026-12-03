@@ -9,7 +9,7 @@ Code and results: <a href="https://github.com/RusdiansyahAlief19/dna-binding-pro
 
 <div class="abstract">
 
-**Abstract.** Identifying DNA-binding proteins (DBPs) from sequence alone is a long-standing task in bioinformatics, and most published predictors are still trained and tested on the PDB1075 and PDB186 datasets. We revisit this task with a controlled comparison between hand-crafted sequence descriptors (amino acid, dipeptide and CTD composition, physicochemical properties) and frozen embeddings from the ESM-2 protein language model, evaluated with the same classifiers on PDB1075, PDB186 and a recent redundancy-reduced benchmark of 66,737 proteins. Three findings stand out. First, 78 of the 186 proteins in PDB186 are identical to proteins in PDB1075, and almost all of them are DBPs; after removing test proteins with more than 40% identity to the training set, the best MCC drops from 0.607 to 0.218. Second, on the redundancy-reduced benchmark the best hand-crafted set (AAC+PHYS, 34 features) plateaus at MCC 0.419 and AUC 0.790; class weighting and threshold tuning trade specificity for sensitivity but leave the AUC unchanged. Third, mean-pooled ESM-2 150M embeddings with a kernel SVM reach MCC 0.583 (95% CI 0.569 to 0.598) and AUC 0.879, a significant improvement under Wilcoxon, McNemar and DeLong tests, and higher than every tool evaluated on the same test split in the original benchmark study (best MCC 0.449). With the 150M model, adding hand-crafted features no longer helps. All code, predictions and embeddings are openly available.
+**Abstract.** Identifying DNA-binding proteins (DBPs) from sequence alone is a long-standing task in bioinformatics, and most published predictors are still trained and tested on the PDB1075 and PDB186 datasets. We revisit this task with a controlled comparison between hand-crafted sequence descriptors (amino acid, dipeptide and CTD composition, physicochemical properties) and frozen embeddings from the ESM-2 protein language model, evaluated with the same classifiers on PDB1075, PDB186 and a recent redundancy-reduced benchmark of 66,737 proteins. Three findings stand out. First, 78 of the 186 proteins in PDB186 are identical to proteins in PDB1075, and almost all of them are DBPs; after removing test proteins with more than 40% identity to the training set, the best MCC drops from 0.607 to 0.218. Second, on the redundancy-reduced benchmark the best hand-crafted set (AAC+PHYS, 34 features) plateaus at MCC 0.419 and AUC 0.790; class weighting and threshold tuning trade specificity for sensitivity but leave the AUC unchanged. Third, mean-pooled ESM-2 150M embeddings with a kernel SVM reach MCC 0.583 (95% CI 0.569 to 0.598) and AUC 0.879, a significant improvement under Wilcoxon, McNemar and DeLong tests, and higher than every tool evaluated on the same test split in the original benchmark study (best MCC 0.449). A larger 650M model raises MCC slightly to 0.600 (AUC 0.889), whereas light fine-tuning of the 35M model gives no gain over frozen embeddings. With the 150M and 650M models, adding hand-crafted features no longer improves the AUC. All code, predictions and embeddings are openly available.
 
 **Keywords:** DNA-binding protein; protein language model; ESM-2; data leakage; benchmark; machine learning
 
@@ -52,7 +52,7 @@ To measure leakage between PDB1075 and PDB186, we computed, for every PDB186 pro
 
 Four hand-crafted descriptor groups were computed: amino acid composition (AAC, 20 features), dipeptide composition (DPC, 400), fourteen physicochemical properties derived with Biopython's ProtParam (PHYS; Cock et al., 2009), including length, molecular weight, isoelectric point, GRAVY, aromaticity, instability index, net charge at pH 7, secondary-structure fractions and the fractions of positively and negatively charged residues, and the composition part of CTD (21; Dubchak et al., 1995). Eight combinations of these groups were evaluated.
 
-Protein language model embeddings were extracted from ESM-2 with 35M parameters (480 dimensions) and 150M parameters (640 dimensions) (Lin et al., 2023). Per-residue representations from the final layer were averaged over residues, excluding the special and padding tokens. Sequences longer than 1,022 residues (about 7% of Benchmark 2024) were split into 1,022-residue windows with a stride of 512, and all residue vectors were averaged. The language models were used frozen, without fine-tuning.
+Protein language model embeddings were extracted from ESM-2 with 35M parameters (480 dimensions), 150M parameters (640 dimensions) and 650M parameters (1,280 dimensions) (Lin et al., 2023). Per-residue representations from the final layer were averaged over residues, excluding the special and padding tokens. Sequences longer than 1,022 residues (about 7% of Benchmark 2024) were split into 1,022-residue windows with a stride of 512, and all residue vectors were averaged. The language models were used frozen, except for one partial fine-tuning experiment with the 35M model (Section 3.6).
 
 ## 2.4 Classifiers and protocols
 
@@ -97,7 +97,7 @@ On Benchmark 2024 the best hand-crafted model, an SVM on all 455 features, reach
 
 ## 3.4 ESM-2 embeddings break the plateau
 
-Replacing hand-crafted descriptors with ESM-2 embeddings produced the largest change in the study (Table 3, Figure 4). With the 150M model and the same Nyström SVM, balanced weights and tuned threshold, MCC rose from 0.419 to 0.583 and AUC from 0.790 to 0.879 on Benchmark 2024. The bootstrap confidence intervals do not overlap. The same pattern held in cross-validation on PDB1075, where MCC rose from 0.515 to 0.698 and AUC from 0.833 to 0.912. The improvement is not specific to the SVM: with the 35M model, the random forest and logistic regression also reached MCC values of about 0.54 on the benchmark.
+Replacing hand-crafted descriptors with ESM-2 embeddings produced the largest change in the study (Table 3, Figure 4). With the 150M model and the same Nyström SVM, balanced weights and tuned threshold, MCC rose from 0.419 to 0.583 and AUC from 0.790 to 0.879 on Benchmark 2024. The bootstrap confidence intervals do not overlap. The same pattern held in cross-validation on PDB1075, where MCC rose from 0.515 to 0.698 and AUC from 0.833 to 0.912. The larger 650M model raised these values further, to MCC 0.600 and AUC 0.889 on Benchmark 2024 and AUC 0.922 in cross-validation, although the gain over 150M is small (Table 3, Section 3.6). The improvement is not specific to the SVM: with the 35M model, the random forest and logistic regression also reached MCC values of about 0.54 on the benchmark.
 
 <p class="tcap"><b>Table 3.</b> Hand-crafted features versus ESM-2 embeddings. Benchmark 2024 values use the Nyström SVM with balanced weights and a tuned threshold; brackets give 95% bootstrap confidence intervals.</p>
 
@@ -106,8 +106,10 @@ Replacing hand-crafted descriptors with ESM-2 embeddings produced the largest ch
 | AAC+PHYS | 0.515 | 0.833 | 0.419 [0.402, 0.434] | 0.790 [0.781, 0.798] |
 | ESM-2 35M | 0.671 | 0.901 | 0.548 [0.533, 0.562] | 0.868 [0.862, 0.875] |
 | ESM-2 35M + AAC+PHYS | 0.673 | 0.901 | 0.568 [0.553, 0.583] | 0.869 [0.863, 0.875] |
-| ESM-2 150M | 0.698 | 0.912 | **0.583** [0.569, 0.598] | **0.879** [0.873, 0.886] |
+| ESM-2 150M | **0.698** | 0.912 | 0.583 [0.569, 0.598] | 0.879 [0.873, 0.886] |
 | ESM-2 150M + AAC+PHYS | 0.693 | 0.912 | 0.584 [0.569, 0.597] | 0.880 [0.874, 0.886] |
+| ESM-2 650M | 0.684 | **0.922** | **0.600** [0.586, 0.615] | **0.889** [0.883, 0.894] |
+| ESM-2 650M + AAC+PHYS | 0.684 | **0.922** | 0.599 [0.585, 0.613] | **0.889** [0.884, 0.895] |
 
 ![**Figure 4.** ROC (left) and precision–recall (right) curves on the Benchmark 2024 test set (n = 13,452). Dashed lines mark random performance.](../results/figures_paper/fig4_roc_pr_benchmark.png)
 
@@ -117,7 +119,7 @@ The confusion matrices in Figure 5 show where the gain comes from. Compared with
 
 ## 3.5 Statistical significance and the role of hand-crafted features
 
-All comparisons between ESM-2 and AAC+PHYS were significant (Table 4). On PDB1075, ESM-2 won in every one of the ten folds (Wilcoxon p = 0.002, the smallest value attainable with ten pairs). On Benchmark 2024, the 150M model was correct on 1,791 proteins that AAC+PHYS misclassified and wrong on 754 that AAC+PHYS got right (McNemar p ≈ 10⁻⁹³). The 150M model was also significantly better than the 35M model, so model size matters within the range we tested.
+All comparisons between ESM-2 and AAC+PHYS were significant (Table 4). On PDB1075, ESM-2 won in every one of the ten folds (Wilcoxon p = 0.002, the smallest value attainable with ten pairs). On Benchmark 2024, the 150M model was correct on 1,791 proteins that AAC+PHYS misclassified and wrong on 754 that AAC+PHYS got right (McNemar p ≈ 10⁻⁹³). The 150M model was also significantly better than the 35M model. The 650M model had a significantly higher AUC than the 150M model (DeLong p = 4 × 10⁻⁹) but did not change which proteins were classified correctly at the tuned threshold (McNemar p = 0.67), so the benefit of a larger model is real but already small at this size.
 
 <p class="tcap"><b>Table 4.</b> Paired significance tests (two-sided p-values).</p>
 
@@ -125,15 +127,24 @@ All comparisons between ESM-2 and AAC+PHYS were significant (Table 4). On PDB107
 |---|---|---|---|
 | ESM-2 35M vs AAC+PHYS | 0.002 | 8 × 10⁻³³ | 5 × 10⁻¹²⁶ |
 | ESM-2 150M vs AAC+PHYS | 0.002 | 1 × 10⁻⁹³ | 6 × 10⁻¹⁵⁹ |
+| ESM-2 650M vs AAC+PHYS | 0.002 | 2 × 10⁻⁹⁰ | 4 × 10⁻¹⁸⁰ |
 | ESM-2 150M vs ESM-2 35M | not tested | 3 × 10⁻²⁵ | 2 × 10⁻¹⁰ |
+| ESM-2 650M vs ESM-2 150M | not tested | 0.67 | 4 × 10⁻⁹ |
 | 35M: adding AAC+PHYS | 0.94 | 1 × 10⁻²¹ | 0.06 |
 | 150M: adding AAC+PHYS | 0.74 | 0.07 | 0.60 |
+| 650M: adding AAC+PHYS | 1.0 | 0.016 | 0.07 |
 
-The last two rows address whether hand-crafted features still contribute. With the 35M model, appending AAC+PHYS changed which proteins were predicted correctly (McNemar p ≈ 10⁻²¹) but did not change the AUC (DeLong p = 0.06). The extra features helped the classifier place its decision threshold rather than adding discriminative information. With the 150M model, appending AAC+PHYS made no significant difference under any test, which suggests that the larger model already encodes the compositional and physicochemical information that these descriptors provide.
+The last two rows address whether hand-crafted features still contribute. With the 35M model, appending AAC+PHYS changed which proteins were predicted correctly (McNemar p ≈ 10⁻²¹) but did not change the AUC (DeLong p = 0.06). The extra features helped the classifier place its decision threshold rather than adding discriminative information. With the 150M and 650M models, appending AAC+PHYS made no significant difference to the AUC (DeLong p = 0.60 and 0.07) or in cross-validation, and the McNemar test was borderline (p = 0.07 and 0.016), which suggests that the larger model already encodes the compositional and physicochemical information that these descriptors provide.
 
-## 3.6 Comparison with published tools
+## 3.6 Larger models and partial fine-tuning
 
-Because our Benchmark 2024 split is identical to the one used by Luo et al. (2025), our results can be placed next to the tools they evaluated (Figure 6). The best tool in their comparison, Local-DPP, which relies on PSSM profiles, reached MCC 0.449; HMMER, BLAST and ScanProsite reached between 0.372 and 0.415. Our hand-crafted baseline sits in the same range at 0.419. ESM-2 150M reaches 0.583 without any alignment, homology search or PSSM construction. Two caveats apply: the tool values are taken from the benchmark paper rather than re-run by us, and the benchmark authors used each tool as distributed, not retrained on this training set.
+Two further experiments tested whether the frozen-embedding results were limited by model size or by the absence of fine-tuning. First, we repeated the whole protocol with ESM-2 650M (Table 3). On Benchmark 2024 it reached MCC 0.600 (95% CI 0.586 to 0.615) and AUC 0.889, compared with 0.583 and 0.879 for the 150M model. The AUC difference is significant, while the difference in classification at the tuned threshold is not (Table 4), so returns diminish from 150M to 650M. In cross-validation on the much smaller PDB1075, the 650M model had a higher AUC (0.922 versus 0.912) but a slightly lower MCC (0.684 versus 0.698).
+
+Second, we fine-tuned the last two transformer layers of the 35M model together with a small classification head (5.7 million trainable parameters, two epochs, learning rate 2 × 10⁻⁵ for the encoder, early stopping and the decision threshold chosen on 10% of the training set). On Benchmark 2024 it reached MCC 0.549 and AUC 0.865 (sensitivity 0.736, specificity 0.824), essentially the same as the frozen 35M model with an SVM (0.548 and 0.868). The best validation score came at the last epoch, so longer training might help, but with this setting fine-tuning gave no advantage over frozen embeddings.
+
+## 3.7 Comparison with published tools
+
+Because our Benchmark 2024 split is identical to the one used by Luo et al. (2025), our results can be placed next to the tools they evaluated (Figure 6). The best tool in their comparison, Local-DPP, which relies on PSSM profiles, reached MCC 0.449; HMMER, BLAST and ScanProsite reached between 0.372 and 0.415. Our hand-crafted baseline sits in the same range at 0.419. ESM-2 150M reaches 0.583, and the 650M model 0.600, without any alignment, homology search or PSSM construction. Two caveats apply: the tool values are taken from the benchmark paper rather than re-run by us, and the benchmark authors used each tool as distributed, not retrained on this training set.
 
 ![**Figure 6.** MCC on the Benchmark 2024 test set. Grey bars are tools evaluated by Luo et al. (2025, Table 6); coloured bars are models from this study.](../results/figures_paper/fig6_tools_comparison.png)
 
@@ -143,11 +154,11 @@ The most practical lesson of this study concerns evaluation rather than modellin
 
 The second lesson is that representation, not class balance, limits classical predictors. Weighting and threshold tuning are useful when a particular sensitivity is needed, but they cannot raise the ceiling of about 0.79 AUC that compositional descriptors reach on this benchmark. Frozen ESM-2 embeddings raise it to 0.88 with the same classifiers. A plausible reason is that a masked language model trained on UniRef learns residue context, conservation and structural tendencies, whereas composition features describe only global frequencies and discard order.
 
-The study has limitations. Only two small to medium ESM-2 models were used, both frozen; larger models or fine-tuning are likely to perform better. The redundancy analysis on PDB186 relied on our own alignment-based filter, although CD-HIT-2D produced consistent results. The comparison with published tools uses reported numbers rather than our own re-runs. Finally, we did not include PSSM features, so we cannot say how much of the gap between ESM-2 and Local-DPP would remain against a PSSM-based model trained under our protocol.
+The study has limitations. Three ESM-2 sizes were compared, and fine-tuning was tried only in a light form (two layers of the 35M model for two epochs); a longer or larger fine-tuning run, and models beyond 650M, were not tested. The redundancy analysis on PDB186 relied on our own alignment-based filter, although CD-HIT-2D produced consistent results. The comparison with published tools uses reported numbers rather than our own re-runs. Finally, we did not include PSSM features, so we cannot say how much of the gap between ESM-2 and Local-DPP would remain against a PSSM-based model trained under our protocol.
 
 # 5. Conclusions
 
-On a redundancy-controlled benchmark, frozen ESM-2 150M embeddings combined with a kernel SVM predict DNA-binding proteins substantially better than hand-crafted sequence descriptors (MCC 0.583 versus 0.419, AUC 0.879 versus 0.790), and better than the tools previously evaluated on the same split. The widely used PDB186 test set shares 42% of its proteins with PDB1075 and should not be used on its own to claim generalisation. Class-imbalance handling increases sensitivity but not discrimination, and once a sufficiently large language model is used, hand-crafted features no longer add information. Future work should test larger and fine-tuned language models and compare them against PSSM-based models trained under the same protocol.
+On a redundancy-controlled benchmark, frozen ESM-2 embeddings combined with a kernel SVM predict DNA-binding proteins substantially better than hand-crafted sequence descriptors (MCC 0.583 versus 0.419 and AUC 0.879 versus 0.790 with the 150M model; MCC 0.600 and AUC 0.889 with the 650M model), and better than the tools previously evaluated on the same split. The widely used PDB186 test set shares 42% of its proteins with PDB1075 and should not be used on its own to claim generalisation. Class-imbalance handling increases sensitivity but not discrimination, and once a sufficiently large language model is used, hand-crafted features no longer add information. A 650M model improved the AUC only slightly over the 150M model, and light fine-tuning of the 35M model did not help. Future work should test more extensive fine-tuning and compare language models against PSSM-based models trained under the same protocol.
 
 # Data and code availability
 

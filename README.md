@@ -227,8 +227,10 @@ bootstrap 95 % confidence intervals (1,000 resamples).
 | AAC+PHYS | 0.515 | 0.833 | 0.419 [0.402, 0.434] | 0.790 [0.781, 0.798] |
 | ESM-2 35M | 0.671 | 0.901 | 0.548 [0.533, 0.562] | 0.868 [0.862, 0.875] |
 | ESM-2 35M + AAC+PHYS | 0.673 | 0.901 | 0.568 [0.553, 0.583] | 0.869 [0.863, 0.875] |
-| **ESM-2 150M** | **0.698** | **0.912** | 0.583 [0.569, 0.598] | 0.879 [0.873, 0.886] |
-| ESM-2 150M + AAC+PHYS | 0.693 | 0.912 | **0.584** [0.569, 0.597] | **0.880** [0.874, 0.886] |
+| ESM-2 150M | **0.698** | 0.912 | 0.583 [0.569, 0.598] | 0.879 [0.873, 0.886] |
+| ESM-2 150M + AAC+PHYS | 0.693 | 0.912 | 0.584 [0.569, 0.597] | 0.880 [0.874, 0.886] |
+| **ESM-2 650M** (Exp. 6) | 0.684 | **0.922** | **0.600** [0.586, 0.615] | **0.889** [0.883, 0.894] |
+| ESM-2 650M + AAC+PHYS (Exp. 6) | 0.684 | **0.922** | 0.599 [0.585, 0.613] | **0.889** [0.884, 0.895] |
 
 Significance tests (two-sided):
 
@@ -239,6 +241,9 @@ Significance tests (two-sided):
 | ESM-2 150M vs ESM-2 35M | n/a | p = 3 × 10⁻²⁵ | p = 2 × 10⁻¹⁰ |
 | 35M: + AAC+PHYS vs ESM-2 alone | p = 0.94 | p = 1 × 10⁻²¹ | p = 0.06 |
 | 150M: + AAC+PHYS vs ESM-2 alone | p = 0.74 | p = 0.07 | p = 0.60 |
+| ESM-2 650M vs AAC+PHYS | p = 0.002 | p = 2 × 10⁻⁹⁰ | p = 4 × 10⁻¹⁸⁰ |
+| ESM-2 650M vs ESM-2 150M | n/a | p = 0.67 | p = 4 × 10⁻⁹ |
+| 650M: + AAC+PHYS vs ESM-2 alone | p = 1.0 | p = 0.016 | p = 0.07 |
 
 What this shows:
 
@@ -258,6 +263,31 @@ Full results: [`results/exp5b_stats_t12_35M.json`](results/exp5b_stats_t12_35M.j
 [`results/exp5b_150M_vs_35M.json`](results/exp5b_150M_vs_35M.json), and the per-protein test
 predictions in `results/exp5b_bench2024_predictions_*.csv.gz`.
 
+### Experiment 6: a larger model and partial fine-tuning
+
+[`notebooks/exp6_650m_finetune_colab.ipynb`](notebooks/exp6_650m_finetune_colab.ipynb) repeats the
+Exp. 5b protocol with frozen **ESM-2 650M (1,280-dim)** embeddings, and fine-tunes the last two layers
+of ESM-2 35M plus a small head ([`src/finetune_esm.py`](src/finetune_esm.py); 5.7 M trainable
+parameters, 2 epochs, 18 min on a T4). Benchmark 2024 test set:
+
+| Model | MCC | AUC |
+|---|---|---|
+| ESM-2 35M, frozen + SVM-Nystroem | 0.548 | 0.868 |
+| ESM-2 35M, last 2 layers fine-tuned | 0.549 | 0.865 |
+| ESM-2 150M, frozen + SVM-Nystroem | 0.583 | 0.879 |
+| **ESM-2 650M, frozen + SVM-Nystroem** | **0.600** | **0.889** |
+
+What this shows:
+
+- 650M is better than 150M in AUC (DeLong p = 4 × 10⁻⁹) but not at the tuned threshold
+  (McNemar p = 0.67): gains from model size are real but already small.
+- Light fine-tuning gives no gain over frozen embeddings with an SVM. The best validation AUC
+  was at the last epoch, so longer training might still help.
+
+Full results: [`results/exp5b_stats_t33_650M.json`](results/exp5b_stats_t33_650M.json),
+[`results/exp5b_650M_vs_150M.json`](results/exp5b_650M_vs_150M.json),
+[`results/exp6_finetune_t12_35M.json`](results/exp6_finetune_t12_35M.json).
+
 ### Comparison with published tools (Benchmark 2024 test set)
 
 Our train/test split is exactly the 80/20 split of the benchmark paper (17,857/35,428 train,
@@ -271,7 +301,8 @@ Our train/test split is exactly the 80/20 split of the benchmark paper (17,857/3
 | AAC+PHYS + SVM-Nystroem | 0.419 | this work |
 | LSTM-CNN_Fusion | 0.426 | Luo et al. 2025, Table 6 |
 | Local-DPP (best tool, PSSM-based) | 0.449 | Luo et al. 2025, Table 6 |
-| **ESM-2 150M + SVM-Nystroem** | **0.583** | this work |
+| ESM-2 150M + SVM-Nystroem | 0.583 | this work |
+| **ESM-2 650M + SVM-Nystroem** | **0.600** | this work |
 
 ![Comparison with published tools](results/figures_paper/fig6_tools_comparison.png)
 
@@ -293,7 +324,8 @@ used as distributed rather than retrained on this training set.
    AUC 0.79 → 0.88 on Benchmark 2024 with ESM-2 150M. A bigger model helps; with it,
    handcrafted features no longer add anything.
 6. ESM-2 150M (MCC 0.583) outperforms the best published tool on the same test set
-   (Local-DPP, MCC 0.449).
+   (Local-DPP, MCC 0.449). ESM-2 650M adds a little more (MCC 0.600, AUC 0.889), while light
+   fine-tuning of the 35M model adds nothing over frozen embeddings.
 
 ## Reproduce
 
@@ -317,22 +349,6 @@ python src/compare_esm_models.py --a t30_150M --b t12_35M         # 150M vs 35M 
 python src/make_figures.py                       # experiment figures
 python src/paper_figures.py                      # paper / README figures
 ```
-
-**Experiment 6 (in progress): ESM-2 650M and fine-tuning.**
-[`notebooks/exp6_650m_finetune_colab.ipynb`](notebooks/exp6_650m_finetune_colab.ipynb) extracts
-frozen ESM-2 650M embeddings and runs the Exp. 5b protocol on them, then fine-tunes the last two
-layers of ESM-2 35M with a small classification head ([`src/finetune_esm.py`](src/finetune_esm.py)).
-It runs on a free Colab T4 in about 4 hours and saves everything to Google Drive.
-
-**Precomputed ESM-2 embeddings** (35M and 150M, all four datasets, ~150 MB) and the Colab outputs
-are available in this [Google Drive folder](https://drive.google.com/drive/folders/1VBa1Ig7nYsD0TEMyL9dMDULbHbNV8ygZ).
-Files are named `esm2_<model>_<dataset>.npz` (arrays `X` float16, `id`, `label`, rows in the
-order of `data_loader.load_dataset`).
-
-All randomness is seeded (`SEED = 42`). A full re-run from a fresh environment
-reproduced every number exactly, except Logistic Regression on Benchmark 2024
-(9 of 13,452 predictions differ, MCC 0.3695 vs 0.3691) due to floating-point
-differences in the solver.
 
 ## Repository layout
 
@@ -370,7 +386,8 @@ docs/README_id.md         Indonesian notes
 - [x] Train SVM on the full Benchmark 2024 training set (Nystroem kernel approximation)
 - [x] Protein language model embeddings (ESM-2 35M) as a modern baseline
 - [x] Significance tests (Wilcoxon, McNemar, DeLong, bootstrap CI) and ESM-2 150M
-- [ ] ESM-2 650M and fine-tuning instead of frozen embeddings (notebook ready, Exp. 6)
+- [x] ESM-2 650M and partial fine-tuning (Exp. 6)
+- [ ] Longer fine-tuning and a PSSM baseline trained under the same protocol
 - [x] CD-HIT-2D redundancy check to confirm the lightweight identity filter
 
 ## References
